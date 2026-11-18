@@ -4,6 +4,7 @@ import {
   ordenarCategoriasPorFrecuencia,
 } from './categoriaFrecuenciaPedidos';
 import { formatearMoneda } from './pedidosShared';
+import { productoEstaActivo } from './productoActivo';
 import { etiquetaPrecioProducto } from './productoUnidadVenta';
 
 function agruparProductosPorCategoria(productos, frecuenciaCategorias) {
@@ -38,10 +39,14 @@ export default function SelectorProductosPedido({
 }) {
   const frecuencia = frecuenciaCategorias ?? new Map();
   const seleccionPorFrecuenciaAplicadaRef = useRef(false);
+  const productosParaAgregar = useMemo(
+    () => (productos || []).filter(productoEstaActivo),
+    [productos]
+  );
 
   const categorias = useMemo(
-    () => agruparProductosPorCategoria(productos, frecuencia),
-    [productos, frecuencia]
+    () => agruparProductosPorCategoria(productosParaAgregar, frecuencia),
+    [productosParaAgregar, frecuencia]
   );
 
   useEffect(() => {

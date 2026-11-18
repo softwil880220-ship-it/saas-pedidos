@@ -141,9 +141,10 @@ import {
   mensajeFalloEliminacion,
   prepararEliminacionCatalogo,
 } from './catalogoEliminar';
+import { mensajeFalloCambioActivo, productoEstaActivo } from './productoActivo';
 import {
   TAB_CATEGORIAS_VARIANTES,
-  catalogosVariantesOrdenadosDesde,
+  categoriasOfrecidasEnProducto,
   categoriasVariantesActivas,
   combinarVariantesLinea,
   crearCatalogosVariantesVacios,
@@ -154,6 +155,7 @@ import {
   formatearLineaResumen,
   itemIdsDesdeFormActivas,
   itemsActivosCategoria,
+  itemsOfrecidosEnProducto,
   obtenerCategoriaVariante,
   ordenarItemsVariantes,
   parsearDetalleVariantes,
@@ -1007,19 +1009,29 @@ function Dashboard() {
   const [catalogoTab, setCatalogoTab] = useState('productos');
   const [dialogoEliminarCatalogo, setDialogoEliminarCatalogo] = useState(null);
   const [eliminandoCatalogo, setEliminandoCatalogo] = useState(false);
+  const [verProductosDesactivados, setVerProductosDesactivados] = useState(false);
+  const [errorProductoActivo, setErrorProductoActivo] = useState(null);
+  const cambioProductoActivoEnCursoRef = useRef(false);
   const productosOrdenados = useMemo(
     () => ordenarProductos(productos),
     [productos]
+  );
+  const cantidadProductosDesactivados = useMemo(
+    () => productos.filter((producto) => producto.activo === false).length,
+    [productos]
+  );
+  const productosCatalogoVisibles = useMemo(
+    () =>
+      verProductosDesactivados
+        ? productosOrdenados
+        : productosOrdenados.filter(productoEstaActivo),
+    [productosOrdenados, verProductosDesactivados]
   );
   const { frecuenciaCategorias: frecuenciaCategoriasPedidos, frecuenciaLista } =
     useFrecuenciaCategoriasPedidos(negocioId, productos);
   const catalogoTabs = useMemo(
     () => crearCatalogoTabs(categoriasVariantes),
     [categoriasVariantes]
-  );
-  const catalogosVariantesOrdenados = useMemo(
-    () => catalogosVariantesOrdenadosDesde(catalogosVariantes, categoriasVariantes, negocioId),
-    [catalogosVariantes, categoriasVariantes, negocioId]
   );
   const snapshotInicialCajaRef = useRef(cargarCarritoPresencialDisponible() ?? undefined);
   const carrito = useCarritoPedido({
@@ -1137,6 +1149,19 @@ function Dashboard() {
   const [guardandoCategoriaVariante, setGuardandoCategoriaVariante] = useState(false);
   const [editandoVariante, setEditandoVariante] = useState(null);
   const [editandoProductoId, setEditandoProductoId] = useState(null);
+  const asignacionVariantesProducto = useMemo(() => {
+    const mapa = editandoProductoId
+      ? productoItemsVariantes[String(editandoProductoId)] || {}
+      : {};
+    const idsCategorias = Object.entries(mapa)
+      .filter(([, ids]) => Array.isArray(ids) && ids.length > 0)
+      .map(([categoriaId]) => categoriaId);
+
+    return {
+      mapa,
+      categorias: categoriasOfrecidasEnProducto(categoriasVariantes, idsCategorias),
+    };
+  }, [editandoProductoId, productoItemsVariantes, categoriasVariantes]);
   const [cargandoEdicionProducto, setCargandoEdicionProducto] = useState(false);
   const edicionProductoEnCursoRef = useRef(null);
   const eliminacionCatalogoEnCursoRef = useRef(false);
@@ -1573,8 +1598,15 @@ function Dashboard() {
     if (!categoriasVariantes.length) return;
 
     setProductoForm((prev) => {
-      const base = crearVariantesActivasFormVacias(categoriasVariantes);
-      const merged = { ...base };
+      const idsAsignadas = Object.entries(prev.variantesActivas || {})
+        .filter(([, val]) => Boolean(val?.categoria) || (val?.items || []).length > 0)
+        .map(([key]) => key);
+      const categorias = categoriasOfrecidasEnProducto(categoriasVariantes, idsAsignadas);
+      const merged = {};
+
+      categorias.forEach((categoria) => {
+        merged[String(categoria.id)] = { categoria: false, items: [] };
+      });
 
       Object.entries(prev.variantesActivas || {}).forEach(([key, val]) => {
         if (merged[key]) merged[key] = val;
@@ -2046,6 +2078,36 @@ function Dashboard() {
     }
   };
 
+  const toggleProductoActivo = async (producto) => {
+    if (!producto || cambioProductoActivoEnCursoRef.current) return false;
+
+    cambioProductoActivoEnCursoRef.current = true;
+    setErrorProductoActivo(null);
+    const nuevoActivo = producto.activo === false;
+
+    try {
+      const { data, error } = await queryConNegocio(
+        supabase.from('productos').update({ activo: nuevoActivo }).eq('id', producto.id),
+        negocioId
+      ).select();
+
+      const mensaje = mensajeFalloCambioActivo(error, data, producto.nombre);
+
+      if (mensaje) {
+        setErrorProductoActivo(mensaje);
+        return false;
+      }
+
+      const actualizado = data[0];
+      setProductos((prev) =>
+        prev.map((item) => (String(item.id) === String(actualizado.id) ? actualizado : item))
+      );
+      return true;
+    } finally {
+      cambioProductoActivoEnCursoRef.current = false;
+    }
+  };
+
   const handleProductoSubmit = async (e) => {
     e.preventDefault();
     setProductoRecetaError(null);
@@ -2109,7 +2171,7 @@ function Dashboard() {
 
       const { data, error } = await supabase
         .from('productos')
-        .insert(payloadConNegocio(payload, negocioId))
+        .insert(payloadConNegocio({ ...payload, activo: true }, negocioId))
         .select()
         .single();
 
@@ -2290,10 +2352,33 @@ function Dashboard() {
     setDialogoEliminarCatalogo(null);
   };
 
+  const desactivarProductoDesdeAviso = async () => {
+    const dialogo = dialogoEliminarCatalogo;
+    if (!dialogo || dialogo.modo !== 'aviso' || dialogo.tipo !== 'producto') return;
+
+    const producto = productos.find((item) => String(item.id) === String(dialogo.id));
+    if (!producto || !productoEstaActivo(producto)) return;
+
+    const actualizado = await toggleProductoActivo(producto);
+    if (actualizado) {
+      setDialogoEliminarCatalogo(null);
+    }
+  };
+
+  const productoAvisoEliminar =
+    dialogoEliminarCatalogo?.modo === 'aviso' && dialogoEliminarCatalogo.tipo === 'producto'
+      ? productos.find((item) => String(item.id) === String(dialogoEliminarCatalogo.id))
+      : null;
+  const puedeDesactivarProductoDesdeAviso =
+    Boolean(productoAvisoEliminar) &&
+    ['ventas', 'receta', 'consumo_interno'].includes(dialogoEliminarCatalogo?.razon) &&
+    productoEstaActivo(productoAvisoEliminar);
+
   const pedirEliminarCatalogo = async (tipo, id, nombre) => {
     if (eliminacionCatalogoEnCursoRef.current || dialogoEliminarCatalogo) return;
 
     eliminacionCatalogoEnCursoRef.current = true;
+    setErrorProductoActivo(null);
 
     try {
       const preparacion = await prepararEliminacionCatalogo(tipo, id, nombre);
@@ -2312,6 +2397,10 @@ function Dashboard() {
       setDialogoEliminarCatalogo({
         modo: 'aviso',
         mensaje: preparacion.mensaje,
+        tipo,
+        id,
+        nombre,
+        razon: preparacion.razon ?? null,
       });
     } finally {
       eliminacionCatalogoEnCursoRef.current = false;
@@ -4021,13 +4110,20 @@ function Dashboard() {
                 {dialogoEliminarCatalogo.mensaje}
               </p>
             ) : (
-              <p
-                id="eliminar-catalogo-modal-mensaje"
-                className="retiro-modal-error"
-                role="alert"
-              >
-                {dialogoEliminarCatalogo.mensaje}
-              </p>
+              <>
+                <p
+                  id="eliminar-catalogo-modal-mensaje"
+                  className="retiro-modal-error"
+                  role="alert"
+                >
+                  {dialogoEliminarCatalogo.mensaje}
+                </p>
+                {dialogoEliminarCatalogo.tipo === 'producto' && errorProductoActivo ? (
+                  <p className="retiro-modal-error" role="alert">
+                    {errorProductoActivo}
+                  </p>
+                ) : null}
+              </>
             )}
             <div className="retiro-modal-acciones">
               {dialogoEliminarCatalogo.modo === 'confirmar' ? (
@@ -4052,13 +4148,26 @@ function Dashboard() {
                   </button>
                 </>
               ) : (
-                <button
-                  type="button"
-                  className="retiro-modal-cancelar"
-                  onClick={cerrarDialogoEliminarCatalogo}
-                >
-                  Cerrar
-                </button>
+                <>
+                  {puedeDesactivarProductoDesdeAviso ? (
+                    <button
+                      type="button"
+                      className="retiro-modal-guardar"
+                      onClick={() => {
+                        void desactivarProductoDesdeAviso();
+                      }}
+                    >
+                      Desactivar
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="retiro-modal-cancelar"
+                    onClick={cerrarDialogoEliminarCatalogo}
+                  >
+                    Cerrar
+                  </button>
+                </>
               )}
             </div>
           </div>
@@ -4925,7 +5034,7 @@ function Dashboard() {
                             ))}
                           </select>
                         </div>
-                        {categoriasVariantesActivas(categoriasVariantes).length > 0 && (
+                        {asignacionVariantesProducto.categorias.length > 0 && (
                         <fieldset className="producto-variantes-activas">
                           <legend className="producto-variantes-activas-titulo">
                             Variantes disponibles para este producto
@@ -4935,9 +5044,20 @@ function Dashboard() {
                             cliente podrá seleccionar al armar el pedido en modo WhatsApp.
                           </p>
                           <div className="producto-variantes-activas-categorias">
-                            {categoriasVariantesActivas(categoriasVariantes).map((categoria) => {
+                            {asignacionVariantesProducto.categorias.map((categoria) => {
                               const categoriaId = String(categoria.id);
-                              const itemsCatalogo = catalogosVariantesOrdenados[categoriaId] || [];
+                              const itemsCatalogo = ordenarItemsVariantes(
+                                (catalogosVariantes[categoriaId] || []).filter(
+                                  (item) =>
+                                    !negocioId ||
+                                    item?.negocio_id == null ||
+                                    item.negocio_id === negocioId
+                                )
+                              );
+                              const itemsOfrecidos = itemsOfrecidosEnProducto(
+                                itemsCatalogo,
+                                asignacionVariantesProducto.mapa[categoriaId] || []
+                              );
                               const entry = productoForm.variantesActivas[categoriaId] || {
                                 categoria: false,
                                 items: [],
@@ -4950,13 +5070,16 @@ function Dashboard() {
                                       type="checkbox"
                                       checked={Boolean(entry.categoria)}
                                       onChange={() => toggleCategoriaVarianteProducto(categoriaId)}
-                                      disabled={itemsCatalogo.length === 0}
+                                      disabled={itemsOfrecidos.length === 0}
                                     />
-                                    <span>{categoria.nombre}</span>
+                                    <span>
+                                      {categoria.nombre}
+                                      {categoria.activo === false ? ' — inactivo' : ''}
+                                    </span>
                                   </label>
-                                  {entry.categoria && itemsCatalogo.length > 0 && (
+                                  {entry.categoria && itemsOfrecidos.length > 0 && (
                                     <div className="producto-variantes-activas-items">
-                                      {itemsCatalogo.map((item) => (
+                                      {itemsOfrecidos.map((item) => (
                                         <label key={item.id} className="variante-opcion">
                                           <input
                                             type="checkbox"
@@ -4969,6 +5092,7 @@ function Dashboard() {
                                           />
                                           <span>
                                             {item.nombre}
+                                            {item.activo === false ? ' — inactivo' : ''}
                                             {Number(item.precio) > 0
                                               ? ` (+${formatearMoneda(item.precio)})`
                                               : ''}
@@ -4977,7 +5101,7 @@ function Dashboard() {
                                       ))}
                                     </div>
                                   )}
-                                  {entry.categoria && itemsCatalogo.length === 0 && (
+                                  {entry.categoria && itemsOfrecidos.length === 0 && (
                                     <p className="producto-variantes-activas-vacio">
                                       No hay items en esta categoría todavía.
                                     </p>
@@ -5101,12 +5225,34 @@ function Dashboard() {
                 </section>
 
                 <section className="dashboard-lista">
-                  {productos.length === 0 ? (
-                    <p className="dashboard-vacio">No hay productos en el catálogo</p>
+                  <label className="catalogo-filtro-desactivados">
+                    <input
+                      type="checkbox"
+                      checked={verProductosDesactivados}
+                      onChange={(event) => setVerProductosDesactivados(event.target.checked)}
+                    />
+                    Ver desactivados ({cantidadProductosDesactivados})
+                  </label>
+                  {errorProductoActivo ? (
+                    <p className="formulario-error-guardar" role="alert">
+                      {errorProductoActivo}
+                    </p>
+                  ) : null}
+                  {productosCatalogoVisibles.length === 0 ? (
+                    <p className="dashboard-vacio">
+                      {productos.length === 0
+                        ? 'No hay productos en el catálogo'
+                        : 'No hay productos activos en el catálogo'}
+                    </p>
                   ) : (
                     <div className="pedidos-grid">
-                      {productosOrdenados.map((producto) => (
-                        <article key={producto.id} className="pedido-tarjeta">
+                      {productosCatalogoVisibles.map((producto) => (
+                        <article
+                          key={producto.id}
+                          className={`pedido-tarjeta${
+                            producto.activo === false ? ' pedido-tarjeta-inactiva' : ''
+                          }`}
+                        >
                           <h2 className="pedido-cliente">{producto.nombre}</h2>
                           {producto.categoria && (
                             <p className="pedido-producto">{producto.categoria}</p>
@@ -5114,6 +5260,9 @@ function Dashboard() {
                           <p className="pedido-producto pedido-cocina">
                             {etiquetaCocinaProducto(producto.cocina)}
                           </p>
+                          {producto.activo === false && (
+                            <p className="pedido-producto">Inactivo</p>
+                          )}
                           <p className="pedido-total">
                             {formatearMoneda(producto.precio)}
                             {etiquetaPrecioProducto(producto) === 'c/kg' ? ' /kg' : ''}
@@ -5127,6 +5276,15 @@ function Dashboard() {
                               }}
                             >
                               Editar
+                            </button>
+                            <button
+                              type="button"
+                              className="eliminar-btn"
+                              onClick={() => {
+                                void toggleProductoActivo(producto);
+                              }}
+                            >
+                              {producto.activo === false ? 'Activar' : 'Desactivar'}
                             </button>
                             <button
                               type="button"

@@ -75,7 +75,7 @@ export async function prepararEliminacionCatalogo(tipo, id, nombre) {
     const razon = await obtenerRazonEnUso(tipo, id);
 
     if (razon != null) {
-      return { accion: 'aviso', mensaje: mensajeBloqueoEliminar(razon, nombre) };
+      return { accion: 'aviso', mensaje: mensajeBloqueoEliminar(razon, nombre), razon };
     }
 
     return { accion: 'confirmar', mensaje: mensajeConfirmacionEliminar(nombre) };

@@ -2803,6 +2803,24 @@
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
 }
 
+.pedido-tarjeta-inactiva {
+  opacity: 0.55;
+}
+
+.catalogo-filtro-desactivados {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+  font-size: 0.95rem;
+  color: #334155;
+  cursor: pointer;
+}
+
+.catalogo-filtro-desactivados input {
+  cursor: pointer;
+}
+
 .pedido-tarjeta-editando {
   grid-column: 1 / -1;
 }

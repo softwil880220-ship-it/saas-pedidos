@@ -18,6 +18,7 @@ import {
   consolidarLineasPorProducto,
   normalizarFormLineasCarrito,
 } from './pedidoCarritoCalculos';
+import { productoEstaActivo } from './productoActivo';
 import {
   cantidadInicialLinea,
   esProductoPorPeso,
@@ -678,6 +679,7 @@ export default function useCarritoPedido({
     (productoId) => {
       const idStr = String(productoId);
       const producto = buscarProductoPorId(productos, productoId);
+      if (producto && !productoEstaActivo(producto)) return;
 
       setForm((prev) => ({
         ...prev,
@@ -701,6 +703,8 @@ export default function useCarritoPedido({
     ({ productoId, cantidad, variantes }) => {
       const idStr = String(productoId);
       const producto = buscarProductoPorId(productos, productoId);
+      if (producto && !productoEstaActivo(producto)) return;
+
       const cantidadFinal =
         cantidad != null && String(cantidad).trim() !== ''
           ? String(cantidad)

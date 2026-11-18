@@ -74,6 +74,31 @@ export function ordenarItemsVariantes(items) {
   );
 }
 
+export function categoriasOfrecidasEnProducto(categorias, idsCategoriasAsignadas) {
+  const asignadas = new Set((idsCategoriasAsignadas || []).map(String));
+
+  return [...(categorias || [])]
+    .filter(
+      (categoria) =>
+        categoria?.activo !== false || asignadas.has(String(categoria?.id))
+    )
+    .sort(
+      (a, b) =>
+        (a.orden ?? 0) - (b.orden ?? 0) ||
+        String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es')
+    );
+}
+
+export function itemsOfrecidosEnProducto(items, idsItemsAsignados) {
+  const asignados = new Set((idsItemsAsignados || []).map(String));
+
+  return ordenarItemsVariantes(
+    (items || []).filter(
+      (item) => item?.activo !== false || asignados.has(String(item?.id))
+    )
+  );
+}
+
 export function catalogosVariantesOrdenadosDesde(catalogos, categorias, negocioId) {
   return categoriasVariantesActivas(categorias).reduce((acc, categoria) => {
     const categoriaId = String(categoria.id);
@@ -139,7 +164,12 @@ export function variantesActivasFormDesdeProducto(producto, ctx) {
     ? mapaExplicitoProducto(producto?.id, ctx)
     : {};
 
-  return categoriasVariantesActivas(ctx.categorias).reduce((acc, categoria) => {
+  const idsAsignadas = Object.entries(mapa)
+    .filter(([, items]) => Array.isArray(items) && items.length > 0)
+    .map(([categoriaId]) => categoriaId);
+  const categorias = categoriasOfrecidasEnProducto(ctx.categorias, idsAsignadas);
+
+  return categorias.reduce((acc, categoria) => {
     const categoriaId = String(categoria.id);
     const items = mapa[categoriaId] || [];
     acc[categoriaId] = {
@@ -147,13 +177,18 @@ export function variantesActivasFormDesdeProducto(producto, ctx) {
       items: [...items],
     };
     return acc;
-  }, crearVariantesActivasFormVacias(ctx.categorias));
+  }, {});
 }
 
 export function itemIdsDesdeFormActivas(formActivas, ctx) {
   const ids = [];
+  const categorias = [...(ctx?.categorias || [])].sort(
+    (a, b) =>
+      (a.orden ?? 0) - (b.orden ?? 0) ||
+      String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es')
+  );
 
-  categoriasVariantesActivas(ctx.categorias).forEach((categoria) => {
+  categorias.forEach((categoria) => {
     const categoriaId = String(categoria.id);
     const entry = formActivas?.[categoriaId];
     if (!entry?.categoria) return;
