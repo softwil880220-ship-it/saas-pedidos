@@ -141,6 +141,7 @@ import {
   mensajeFalloEliminacion,
   prepararEliminacionCatalogo,
 } from './catalogoEliminar';
+import { agruparProductosCatalogo } from './catalogoAgrupar';
 import { mensajeFalloCambioActivo, productoEstaActivo } from './productoActivo';
 import {
   TAB_CATEGORIAS_VARIANTES,
@@ -1026,6 +1027,10 @@ function Dashboard() {
         ? productosOrdenados
         : productosOrdenados.filter(productoEstaActivo),
     [productosOrdenados, verProductosDesactivados]
+  );
+  const productosCatalogoPorCategoria = useMemo(
+    () => agruparProductosCatalogo(productosCatalogoVisibles),
+    [productosCatalogoVisibles]
   );
   const { frecuenciaCategorias: frecuenciaCategoriasPedidos, frecuenciaLista } =
     useFrecuenciaCategoriasPedidos(negocioId, productos);
@@ -5245,59 +5250,75 @@ function Dashboard() {
                         : 'No hay productos activos en el catálogo'}
                     </p>
                   ) : (
-                    <div className="pedidos-grid">
-                      {productosCatalogoVisibles.map((producto) => (
-                        <article
-                          key={producto.id}
-                          className={`pedido-tarjeta${
-                            producto.activo === false ? ' pedido-tarjeta-inactiva' : ''
-                          }`}
+                    <div className="catalogo-productos-agrupados">
+                      {productosCatalogoPorCategoria.map((grupo) => (
+                        <section
+                          key={grupo.titulo}
+                          className="catalogo-productos-grupo"
+                          aria-labelledby={`catalogo-grupo-${grupo.titulo.replace(/\s+/g, '-')}`}
                         >
-                          <h2 className="pedido-cliente">{producto.nombre}</h2>
-                          {producto.categoria && (
-                            <p className="pedido-producto">{producto.categoria}</p>
-                          )}
-                          <p className="pedido-producto pedido-cocina">
-                            {etiquetaCocinaProducto(producto.cocina)}
-                          </p>
-                          {producto.activo === false && (
-                            <p className="pedido-producto">Inactivo</p>
-                          )}
-                          <p className="pedido-total">
-                            {formatearMoneda(producto.precio)}
-                            {etiquetaPrecioProducto(producto) === 'c/kg' ? ' /kg' : ''}
-                          </p>
-                          <div className="tarjeta-acciones">
-                            <button
-                              type="button"
-                              className="editar-btn"
-                              onClick={() => {
-                                void iniciarEdicionProducto(producto);
-                              }}
-                            >
-                              Editar
-                            </button>
-                            <button
-                              type="button"
-                              className="eliminar-btn"
-                              onClick={() => {
-                                void toggleProductoActivo(producto);
-                              }}
-                            >
-                              {producto.activo === false ? 'Activar' : 'Desactivar'}
-                            </button>
-                            <button
-                              type="button"
-                              className="eliminar-btn"
-                              onClick={() => {
-                                void eliminarProducto(producto);
-                              }}
-                              disabled={eliminandoCatalogo}
-                            >
-                              Eliminar
-                            </button>
+                          <h3
+                            id={`catalogo-grupo-${grupo.titulo.replace(/\s+/g, '-')}`}
+                            className="catalogo-productos-grupo-titulo"
+                          >
+                            {grupo.titulo}
+                          </h3>
+                          <div className="pedidos-grid">
+                            {grupo.productos.map((producto) => (
+                              <article
+                                key={producto.id}
+                                className={`pedido-tarjeta${
+                                  producto.activo === false ? ' pedido-tarjeta-inactiva' : ''
+                                }`}
+                              >
+                                <h2 className="pedido-cliente">{producto.nombre}</h2>
+                                {producto.categoria && (
+                                  <p className="pedido-producto">{producto.categoria}</p>
+                                )}
+                                <p className="pedido-producto pedido-cocina">
+                                  {etiquetaCocinaProducto(producto.cocina)}
+                                </p>
+                                {producto.activo === false && (
+                                  <p className="pedido-producto">Inactivo</p>
+                                )}
+                                <p className="pedido-total">
+                                  {formatearMoneda(producto.precio)}
+                                  {etiquetaPrecioProducto(producto) === 'c/kg' ? ' /kg' : ''}
+                                </p>
+                                <div className="tarjeta-acciones">
+                                  <button
+                                    type="button"
+                                    className="editar-btn"
+                                    onClick={() => {
+                                      void iniciarEdicionProducto(producto);
+                                    }}
+                                  >
+                                    Editar
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="eliminar-btn"
+                                    onClick={() => {
+                                      void toggleProductoActivo(producto);
+                                    }}
+                                  >
+                                    {producto.activo === false ? 'Activar' : 'Desactivar'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="eliminar-btn"
+                                    onClick={() => {
+                                      void eliminarProducto(producto);
+                                    }}
+                                    disabled={eliminandoCatalogo}
+                                  >
+                                    Eliminar
+                                  </button>
+                                </div>
+                              </article>
+                            ))}
                           </div>
-                        </article>
+                        </section>
                       ))}
                     </div>
                   )}

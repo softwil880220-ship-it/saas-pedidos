@@ -2821,6 +2821,26 @@
   cursor: pointer;
 }
 
+.catalogo-productos-agrupados {
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+}
+
+.catalogo-productos-grupo + .catalogo-productos-grupo {
+  margin-top: 0.25rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid #e2e8f0;
+}
+
+.catalogo-productos-grupo-titulo {
+  margin: 0 0 1rem;
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: #0f172a;
+  letter-spacing: 0.01em;
+}
+
 .pedido-tarjeta-editando {
   grid-column: 1 / -1;
 }
