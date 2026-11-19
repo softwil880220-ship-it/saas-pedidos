@@ -4157,7 +4157,7 @@ function Dashboard() {
                   {puedeDesactivarProductoDesdeAviso ? (
                     <button
                       type="button"
-                      className="retiro-modal-guardar"
+                      className="boton-toggle-activo"
                       onClick={() => {
                         void desactivarProductoDesdeAviso();
                       }}
@@ -5297,7 +5297,7 @@ function Dashboard() {
                                   </button>
                                   <button
                                     type="button"
-                                    className="eliminar-btn"
+                                    className="boton-toggle-activo"
                                     onClick={() => {
                                       void toggleProductoActivo(producto);
                                     }}
@@ -5412,7 +5412,7 @@ function Dashboard() {
                               </button>
                               <button
                                 type="button"
-                                className="eliminar-btn"
+                                className="boton-toggle-activo"
                                 onClick={() => toggleCategoriaVarianteActiva(categoria)}
                               >
                                 {categoria.activo === false ? 'Activar' : 'Desactivar'}
@@ -5632,7 +5632,7 @@ function Dashboard() {
                               </button>
                               <button
                                 type="button"
-                                className="eliminar-btn"
+                                className="boton-toggle-activo"
                                 onClick={() => toggleItemVarianteActivo(categoriaId, item)}
                               >
                                 {item.activo === false ? 'Activar' : 'Desactivar'}

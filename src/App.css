@@ -288,6 +288,12 @@
   margin-top: 0.25rem;
 }
 
+.retiro-modal-acciones .boton-toggle-activo {
+  padding: 0.5rem 0.85rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
 .retiro-modal-cancelar {
   padding: 0.5rem 0.85rem;
   border: 1px solid #cbd5e1;
@@ -2343,7 +2349,8 @@
 .tarjeta-acciones-fila .retroceder-btn,
 .tarjeta-acciones-fila .whatsapp-btn,
 .tarjeta-acciones-fila .editar-btn,
-.tarjeta-acciones-fila .eliminar-btn {
+.tarjeta-acciones-fila .eliminar-btn,
+.tarjeta-acciones-fila .boton-toggle-activo {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2354,6 +2361,7 @@
 
 .editar-btn,
 .eliminar-btn,
+.boton-toggle-activo,
 .cancelar-btn,
 .avanzar-btn,
 .retroceder-btn,
@@ -2393,6 +2401,21 @@
 
 .eliminar-btn:disabled,
 .eliminar-btn.btn-accion-jornada-cerrada {
+  background: #94a3b8;
+  cursor: not-allowed;
+}
+
+.boton-toggle-activo {
+  background: #ea580c;
+  color: #fff;
+}
+
+.boton-toggle-activo:hover:not(:disabled):not(.btn-accion-jornada-cerrada) {
+  background: #c2410c;
+}
+
+.boton-toggle-activo:disabled,
+.boton-toggle-activo.btn-accion-jornada-cerrada {
   background: #94a3b8;
   cursor: not-allowed;
 }
