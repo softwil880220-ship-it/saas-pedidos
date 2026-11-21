@@ -976,7 +976,8 @@ const ROLES_VENTAS_TOTALES_DASHBOARD = ['dueno', 'administrador'];
 
 function Dashboard() {
   const location = useLocation();
-  const { negocioId, session, rol, usuario, modulosNegocio } = useAuth();
+  const { negocioId, session, rol, usuario, modulosNegocio, numeroMesasNegocio } =
+    useAuth();
   const puedeVerVentasTotalesDashboard = ROLES_VENTAS_TOTALES_DASHBOARD.includes(rol);
   const { visibles, alternar } = useMontosOcultos();
   const puedeGestionarJornadaDashboard = puedeGestionarJornada(rol);
@@ -4741,6 +4742,7 @@ function Dashboard() {
                   usuarioId={usuario?.id}
                   rol={rol}
                   jornadaAbierta={jornadaAbierta}
+                  numeroMesas={numeroMesasNegocio}
                 />
               ) : esModoMostrador ? (
                 <VistaMostrador

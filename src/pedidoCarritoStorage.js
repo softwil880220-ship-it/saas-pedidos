@@ -13,6 +13,7 @@ export const STORAGE_KEYS = {
   TAB_RECOGER_DOMICILIO: 'pos_tab_recoger_domicilio',
   FILTRO_TIPO_ENTREGA_RECOGER_DOMICILIO: 'pos_filtro_tipo_entrega_recoger_domicilio',
   TAB_REPARTIDOR: 'pos_tab_repartidor',
+  RANGO_MESAS_DESDE: 'pos_rango_mesas_desde',
 };
 
 const TABS_MOSTRADOR_VALIDOS = new Set(['nuevo', 'pendientes', 'entregados']);
@@ -421,6 +422,39 @@ export function cargarTabMesas() {
     return TABS_MESAS_VALIDOS.has(tab) ? tab : 'activas';
   } catch {
     return 'activas';
+  }
+}
+
+export function persistirRangoMesasDesde(desde) {
+  if (typeof window === 'undefined') return;
+
+  const numero = Number(desde);
+
+  if (!Number.isFinite(numero) || numero < 1) {
+    return;
+  }
+
+  try {
+    window.localStorage.setItem(STORAGE_KEYS.RANGO_MESAS_DESDE, String(Math.trunc(numero)));
+  } catch {
+    // Ignorar errores de almacenamiento local.
+  }
+}
+
+export function cargarRangoMesasDesde() {
+  if (typeof window === 'undefined') return null;
+
+  try {
+    const guardado = window.localStorage.getItem(STORAGE_KEYS.RANGO_MESAS_DESDE);
+    const numero = Number(guardado);
+
+    if (!Number.isFinite(numero) || numero < 1) {
+      return null;
+    }
+
+    return Math.trunc(numero);
+  } catch {
+    return null;
   }
 }
 

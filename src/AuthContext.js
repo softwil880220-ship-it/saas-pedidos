@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { resolverNumeroMesasNegocio } from './mesasRangosHelpers';
 import { supabase } from './supabase';
 
 const AuthContext = createContext(null);
@@ -64,7 +65,8 @@ async function cargarUsuario(authUserId) {
         habilitar_recoger_domicilio,
         habilitar_mesas,
         habilitar_clientes,
-        habilitar_inventario
+        habilitar_inventario,
+        numero_mesas
       )
     `
     )
@@ -85,6 +87,7 @@ async function cargarUsuario(authUserId) {
   return {
     ...usuario,
     modulosNegocio: modulosNegocioDesdeFila(negocios),
+    numeroMesasNegocio: resolverNumeroMesasNegocio(negocios?.numero_mesas),
   };
 }
 
@@ -168,6 +171,7 @@ export function AuthProvider({ children }) {
       negocioId: usuario?.negocio_id ?? null,
       rol: usuario?.rol ?? null,
       modulosNegocio: usuario?.modulosNegocio ?? MODULOS_NEGOCIO_VACIOS,
+      numeroMesasNegocio: usuario?.numeroMesasNegocio ?? resolverNumeroMesasNegocio(null),
       cargando,
       errorAuth,
       iniciarSesion,

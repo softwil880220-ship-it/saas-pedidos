@@ -552,7 +552,57 @@
 }
 
 .vista-mesas {
+  --mesa-ocupada-estado-color: #b45309;
   margin-bottom: 1.5rem;
+}
+
+.vista-mesas-rangos-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.vista-mesas-rangos-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  padding: 0.55rem 1rem;
+}
+
+.vista-mesas-rangos-chip-indicador {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--mesa-ocupada-estado-color);
+  flex-shrink: 0;
+  box-shadow: 0 0 0 1.5px #fff;
+}
+
+.seccion-subtabs-tab.vista-mesas-rangos-chip.activo .vista-mesas-rangos-chip-indicador {
+  box-shadow: 0 0 0 1.5px rgba(37, 99, 235, 0.35);
+}
+
+@media (max-width: 720px) {
+  .vista-mesas-rangos-nav {
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    flex-wrap: nowrap;
+    scrollbar-width: thin;
+    scroll-snap-type: x proximity;
+    touch-action: pan-x;
+  }
+
+  .vista-mesas-rangos-nav .vista-mesas-rangos-chip {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    scroll-snap-align: start;
+  }
 }
 
 .vista-mesas-descripcion {
@@ -774,7 +824,7 @@
 }
 
 .mesa-tarjeta-ocupada .mesa-tarjeta-estado {
-  color: #b45309;
+  color: var(--mesa-ocupada-estado-color);
   font-weight: 600;
   font-size: 0.8rem;
 }

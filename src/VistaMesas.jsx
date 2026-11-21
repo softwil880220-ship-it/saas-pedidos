@@ -1,6 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  construirRangosMesas,
+  debeCerrarPanelAlSeleccionarRango,
+  debeMostrarPestanasRangoMesas,
+  etiquetaAccesibilidadRangoMesas,
+  etiquetaRangoMesas,
+  mesasVisiblesEnRango,
+  normalizarRangoSeleccionado,
+  resolverNumeroMesasNegocio,
+  rangoMuestraIndicadorOcupacion,
+} from './mesasRangosHelpers';
+import {
   cargarMesaActiva,
+  cargarRangoMesasDesde,
   cargarTabMesas,
   configurarContextoMesas,
   folioSigueAbierto,
@@ -11,6 +23,7 @@ import {
   obtenerNumeroMesaDeFolio,
   obtenerNumerosMesaOcupados,
   persistirMesaActiva,
+  persistirRangoMesasDesde,
   persistirTabMesas,
   debeIgnorarActualizacionRemotaCarrito,
   obtenerSnapshotCarritoDesdeCache,
@@ -35,8 +48,6 @@ function tabsMesasVisibles(rol) {
   return TABS_MESAS;
 }
 
-export const CANTIDAD_MESAS = 10;
-
 const MENSAJE_JORNADA_CERRADA_OPERAR_MESAS = 'Abre una jornada para operar mesas';
 
 export default function VistaMesas({
@@ -49,10 +60,13 @@ export default function VistaMesas({
   usuarioId,
   rol,
   jornadaAbierta,
+  numeroMesas,
 }) {
+  const numeroMesasResuelto = resolverNumeroMesasNegocio(numeroMesas);
   const [hidrato, setHidrato] = useState(false);
   const [errorHidratacion, setErrorHidratacion] = useState(null);
   const [tabActivo, setTabActivo] = useState(() => cargarTabMesas());
+  const [rangoDesde, setRangoDesde] = useState(() => cargarRangoMesasDesde() ?? 1);
   const [mesasOcupadas, setMesasOcupadas] = useState(() => obtenerNumerosMesaOcupados());
   const [panelMesa, setPanelMesa] = useState(null);
   const [folioCacheActualizado, setFolioCacheActualizado] = useState({
@@ -190,9 +204,45 @@ export default function VistaMesas({
   }, [tabActivo]);
 
   useEffect(() => {
+    persistirRangoMesasDesde(rangoDesde);
+  }, [rangoDesde]);
+
+  const rangosMesas = useMemo(
+    () => construirRangosMesas(numeroMesasResuelto),
+    [numeroMesasResuelto]
+  );
+
+  const rangoActivo = useMemo(
+    () => normalizarRangoSeleccionado(rangosMesas, rangoDesde),
+    [rangosMesas, rangoDesde]
+  );
+
+  useEffect(() => {
+    if (rangoActivo.desde !== rangoDesde) {
+      setRangoDesde(rangoActivo.desde);
+    }
+  }, [rangoActivo, rangoDesde]);
+
+  const mostrarPestanasRango = debeMostrarPestanasRangoMesas(numeroMesasResuelto);
+
+  const mesas = useMemo(
+    () =>
+      mesasVisiblesEnRango({
+        numeroMesas: numeroMesasResuelto,
+        rango: rangoActivo,
+        mesasOcupadas,
+      }),
+    [numeroMesasResuelto, rangoActivo, mesasOcupadas]
+  );
+
+  useEffect(() => {
     const restaurarTabAlMostrarPagina = (evento) => {
       if (!evento.persisted) return;
       setTabActivo(cargarTabMesas());
+      const desdeGuardado = cargarRangoMesasDesde();
+      if (desdeGuardado != null) {
+        setRangoDesde(desdeGuardado);
+      }
     };
 
     window.addEventListener('pageshow', restaurarTabAlMostrarPagina);
@@ -262,17 +312,6 @@ export default function VistaMesas({
     return () => window.removeEventListener('pageshow', restaurarMesaActivaAlMostrarPagina);
   }, [hidrato, sincronizarOcupacion]);
 
-  const mesas = useMemo(
-    () =>
-      Array.from({ length: CANTIDAD_MESAS }, (_, indice) => {
-        const numero = indice + 1;
-        const ocupada = mesasOcupadas.has(String(numero));
-
-        return { numero, ocupada };
-      }),
-    [mesasOcupadas]
-  );
-
   const abrirMesa = (numero) => {
     if (!hidrato || !jornadaAbierta?.id) return;
 
@@ -291,6 +330,24 @@ export default function VistaMesas({
     limpiarMesaActiva();
     limpiarEstadoCobroMesa();
     void sincronizarOcupacion();
+  };
+
+  const seleccionarRangoMesas = (rango) => {
+    if (rangoActivo.desde === rango.desde && rangoActivo.hasta === rango.hasta) {
+      return;
+    }
+
+    if (
+      debeCerrarPanelAlSeleccionarRango({
+        rangoObjetivo: rango,
+        rangoActivo,
+        hayPanelAbierto: Boolean(panelMesa),
+      })
+    ) {
+      cerrarPanel();
+    }
+
+    setRangoDesde(rango.desde);
   };
 
   const cambiarTabMesas = (value) => {
@@ -360,7 +417,51 @@ export default function VistaMesas({
               {MENSAJE_JORNADA_CERRADA_OPERAR_MESAS}
             </p>
           ) : null}
-          <div className="vista-mesas-grilla" role="list" aria-label="Mesas del local">
+          {mostrarPestanasRango ? (
+            <nav
+              className="vista-mesas-rangos-nav"
+              aria-label="Rangos de mesas"
+            >
+              {rangosMesas.map((rango) => {
+                const activo =
+                  rangoActivo.desde === rango.desde && rangoActivo.hasta === rango.hasta;
+                const hayOcupadas = rangoMuestraIndicadorOcupacion({
+                  numeroMesas: numeroMesasResuelto,
+                  rango,
+                  mesasOcupadas,
+                });
+                const etiqueta = etiquetaRangoMesas(rango.desde, rango.hasta);
+                const etiquetaAccesible = etiquetaAccesibilidadRangoMesas(
+                  rango.desde,
+                  rango.hasta,
+                  hayOcupadas
+                );
+
+                return (
+                  <button
+                    key={`rango-mesas-${rango.desde}`}
+                    type="button"
+                    className={`seccion-subtabs-tab vista-mesas-rangos-chip${
+                      activo ? ' activo' : ''
+                    }`}
+                    onClick={() => seleccionarRangoMesas(rango)}
+                    aria-pressed={activo}
+                    aria-label={etiquetaAccesible}
+                    title={etiquetaAccesible}
+                  >
+                    <span>{etiqueta}</span>
+                    {hayOcupadas ? (
+                      <span
+                        className="vista-mesas-rangos-chip-indicador"
+                        aria-hidden="true"
+                      />
+                    ) : null}
+                  </button>
+                );
+              })}
+            </nav>
+          ) : null}
+          <div className="vista-mesas-grilla" role="group" aria-label="Mesas del local">
             {mesas.map(({ numero, ocupada }) => {
               const activa = panelMesa?.numero === numero;
 
@@ -368,13 +469,12 @@ export default function VistaMesas({
                 <button
                   key={numero}
                   type="button"
-                  role="listitem"
                   className={`mesa-tarjeta${ocupada ? ' mesa-tarjeta-ocupada' : ' mesa-tarjeta-disponible'}${
                     activa ? ' mesa-tarjeta-activa' : ''
                   }${mesaBloqueadaPorJornadaCerrada ? ' mesa-tarjeta-jornada-cerrada' : ''}`}
                   onClick={() => abrirMesa(numero)}
                   aria-pressed={activa}
-                  aria-disabled={mesaBloqueadaPorJornadaCerrada}
+                  disabled={mesaBloqueadaPorJornadaCerrada}
                 >
                   <span className="mesa-tarjeta-numero">Mesa {numero}</span>
                   <span className="mesa-tarjeta-estado">{ocupada ? 'Ocupada' : 'Disponible'}</span>
