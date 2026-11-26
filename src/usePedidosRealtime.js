@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from './supabase';
 import { perteneceANegocio, queryConNegocio } from './tenantHelpers';
 
@@ -185,20 +185,30 @@ function useSupabaseRealtime({
   ordenarLista = null,
   select = '*',
   aplicarFiltrosQuery = null,
+  onPostgresChange = null,
 }) {
   const [items, setItems] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState(null);
+  const filtrarRef = useRef(filtrar);
+  const compararRef = useRef(comparar);
+  const ordenarListaRef = useRef(ordenarLista);
+  const onPostgresChangeRef = useRef(onPostgresChange);
+  filtrarRef.current = filtrar;
+  compararRef.current = comparar;
+  ordenarListaRef.current = ordenarLista;
+  onPostgresChangeRef.current = onPostgresChange;
 
   const aplicarFiltroYOrden = useCallback(
     (lista) => {
       const filtrada = lista.filter((item) => perteneceANegocio(item, negocioId));
-      const conFiltro = filtrar ? filtrada.filter(filtrar) : filtrada;
-      if (ordenarLista) return ordenarLista(conFiltro);
-      if (comparar) return [...conFiltro].sort(comparar);
+      const filtroActual = filtrarRef.current;
+      const conFiltro = filtroActual ? filtrada.filter(filtroActual) : filtrada;
+      if (ordenarListaRef.current) return ordenarListaRef.current(conFiltro);
+      if (compararRef.current) return [...conFiltro].sort(compararRef.current);
       return conFiltro;
     },
-    [filtrar, comparar, ordenarLista, negocioId]
+    [negocioId]
   );
 
   useEffect(() => {
@@ -228,9 +238,19 @@ function useSupabaseRealtime({
 
     const contextoLog = { table, channelName, negocioId };
     const syncOpts = crearOpcionesSincronizacion({
-      filtrar,
-      comparar,
-      ordenarLista,
+      filtrar: (item) => {
+        const filtroActual = filtrarRef.current;
+        return !filtroActual || filtroActual(item);
+      },
+      comparar: (a, b) => {
+        const compararActual = compararRef.current;
+        return compararActual ? compararActual(a, b) : 0;
+      },
+      ordenarLista: (lista) => {
+        if (ordenarListaRef.current) return ordenarListaRef.current(lista);
+        const compararActual = compararRef.current;
+        return compararActual ? [...lista].sort(compararActual) : lista;
+      },
       negocioId,
     });
 
@@ -304,6 +324,8 @@ function useSupabaseRealtime({
       if (!activo) {
         return;
       }
+
+      onPostgresChangeRef.current?.(payload);
 
       if (modo === 'buffering') {
         eventBuffer.push(payload);
@@ -539,19 +561,30 @@ function useSupabaseRealtime({
         supabase.removeChannel(channel);
       }
     };
+    // filtrar/comparar/ordenarLista viven en refs a propósito.
   }, [
     table,
     channelName,
     negocioId,
-    filtrar,
-    comparar,
     aplicarFiltroYOrden,
     ordenInicial.column,
     ordenInicial.ascending,
-    ordenarLista,
     select,
     aplicarFiltrosQuery,
   ]);
+
+  useEffect(() => {
+    setItems((prev) => {
+      const next = aplicarFiltroYOrden(prev);
+      if (
+        next.length === prev.length &&
+        next.every((item, index) => item === prev[index])
+      ) {
+        return prev;
+      }
+      return next;
+    });
+  }, [filtrar, comparar, ordenarLista, aplicarFiltroYOrden]);
 
   return { items, setItems, cargando, error };
 }
@@ -564,6 +597,7 @@ export function usePedidosRealtime(options = {}) {
     comparar = null,
     select = '*',
     aplicarFiltrosQuery = null,
+    onPostgresChange = null,
   } = options;
 
   const ordenarLista = useCallback(
@@ -582,6 +616,7 @@ export function usePedidosRealtime(options = {}) {
     ordenarLista,
     select,
     aplicarFiltrosQuery,
+    onPostgresChange,
   });
 
   return { pedidos: items, setPedidos: setItems, cargando, error };

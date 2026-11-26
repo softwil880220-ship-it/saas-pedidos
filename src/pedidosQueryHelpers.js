@@ -1,7 +1,9 @@
 import { pedidoPerteneceJornada } from './jornadaHelpers';
 import {
   clienteEtiquetaMesa,
+  esPedidoMesa,
   esPedidoMostrador,
+  esPedidoWhatsapp,
   formatearClaveFecha,
   obtenerRangoFechaClave,
   pedidoEsRondaMesaEnviada,
@@ -288,4 +290,94 @@ export function aplicarFiltrosQueryDashboard(query, { jornadaId = null, filtroFe
     .eq('tipo', 'presencial')
     .gte('created_at', inicio.toISOString())
     .lte('created_at', fin.toISOString());
+}
+
+/**
+ * Superconjunto mínimo de lo que cocina puede mostrar.
+ *
+ * Capa de pantalla (cliente, no este filtro):
+ * - Mesas: tipo=mesa, status=en-cocina, líneas de esa cocina aún en-cocina.
+ * - Mostrador: flujo>0; status en-cocina|en-preparacion (status_cocina de esa
+ *   cocina en-cocina); flujo 3 también listo-para-recoger si esa cocina tiene líneas.
+ * - WhatsApp tiempo real / programados: status=en-cocina; la pestaña depende
+ *   del umbral y de jornada_id (= jornada abierta al activar en tiempo real).
+ *
+ * Fetch/Realtime: jornada_id de la jornada abierta (misma regla en negocio).
+ * No usa status_cocina (datos viejos null). productos y flujo mostrador en memoria.
+ */
+export const FILTRO_COCINA_TIPOS_OR =
+  'tipo.in.(mesa,mostrador,whatsapp),tipo.is.null';
+
+export const FILTRO_COCINA_STATUS_OR =
+  'status.eq.en-cocina,and(tipo.eq.mostrador,status.in.(en-preparacion,listo-para-recoger))';
+
+export function pedidoTieneStatusVisibleEnCocinaFetch(pedido) {
+  if (pedido?.status === 'en-cocina') return true;
+  if (
+    esPedidoMostrador(pedido) &&
+    (pedido.status === 'en-preparacion' || pedido.status === 'listo-para-recoger')
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function pedidoCoincideFiltroCocinaFetch(
+  pedido,
+  { jornadaId = null } = {}
+) {
+  if (!pedido || pedido.deleted_at != null) return false;
+  if (pedido.tipo === 'presencial') return false;
+  if (
+    !esPedidoMesa(pedido) &&
+    !esPedidoMostrador(pedido) &&
+    !esPedidoWhatsapp(pedido)
+  ) {
+    return false;
+  }
+  if (!pedidoTieneStatusVisibleEnCocinaFetch(pedido)) return false;
+  if (!jornadaId) return false;
+
+  return pedido.jornada_id === jornadaId;
+}
+
+export function aplicarFiltrosQueryCocina(query, { jornadaId = null } = {}) {
+  const queryBase = query.is('deleted_at', null);
+
+  if (!jornadaId) {
+    return aplicarFiltrosQueryPedidosVacios(queryBase);
+  }
+
+  return queryBase
+    .or(FILTRO_COCINA_TIPOS_OR)
+    .or(FILTRO_COCINA_STATUS_OR)
+    .eq('jornada_id', jornadaId);
+}
+
+function normalizarEventTypeCocina(payload) {
+  return String(payload.eventType ?? payload.type ?? '').toUpperCase();
+}
+
+export function eventoPedidoSugiereRecargarJornadaAbierta(
+  payload,
+  jornadaAbiertaId = null
+) {
+  const eventType = normalizarEventTypeCocina(payload);
+  if (eventType !== 'INSERT' && eventType !== 'UPDATE') {
+    return false;
+  }
+
+  const registro =
+    payload?.new && Object.keys(payload.new).length > 0 ? payload.new : null;
+  const jornadaEvento = registro?.jornada_id;
+
+  if (jornadaEvento == null || jornadaEvento === '') {
+    return false;
+  }
+
+  if (!jornadaAbiertaId) {
+    return true;
+  }
+
+  return String(jornadaEvento) !== String(jornadaAbiertaId);
 }

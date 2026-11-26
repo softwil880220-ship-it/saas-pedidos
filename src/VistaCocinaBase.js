@@ -33,6 +33,11 @@ import {
   resolverNombreCapturaPedido,
 } from './pedidosShared';
 import { supabase } from './supabase';
+import {
+  aplicarFiltrosQueryCocina,
+  eventoPedidoSugiereRecargarJornadaAbierta,
+  pedidoCoincideFiltroCocinaFetch,
+} from './pedidosQueryHelpers';
 import { queryConNegocio } from './tenantHelpers';
 import { usePedidosRealtime, useProductosRealtime } from './usePedidosRealtime';
 import {
@@ -45,6 +50,12 @@ const TABS_COLUMNA_DERECHA = [
   { value: 'tiempo-real', label: 'Tiempo real' },
   { value: 'programados', label: 'Programados' },
 ];
+
+function mismaJornadaAbierta(actual, siguiente) {
+  if (actual == null && siguiente == null) return true;
+  if (actual == null || siguiente == null) return false;
+  return actual.id === siguiente.id && actual.abierta_en === siguiente.abierta_en;
+}
 
 function pedidoPermaneceEnCocinaTrasUpdate(pedido, update, mostradorFlujoCocina) {
   return (
@@ -339,33 +350,88 @@ export default function VistaCocinaBase({ cocina, titulo, channelName, claseVist
     MINUTOS_ANTICIPACION_COCINA_DEFAULT
   );
   const [jornadaAbierta, setJornadaAbierta] = useState(null);
+  const [jornadaConsultaListo, setJornadaConsultaListo] = useState(false);
   const [tabColumnaDerecha, setTabColumnaDerecha] = useState('tiempo-real');
   const [relojCocina, setRelojCocina] = useState(() => new Date());
   const pedidosRef = useRef([]);
+  const reasignarJornadasProgramadasRef = useRef(async () => {});
+  const recargarJornadaEnVueloRef = useRef(false);
+  const jornadaIdRef = useRef(null);
 
-  const filtrarPedidos = useCallback(
-    (pedido) =>
-      pedidoVisibleEnCocina(
-        enriquecerLineasDetalleCocina(pedido, productos),
-        cocina,
-        productos,
-        mostradorFlujoCocina
-      ),
-    [cocina, productos, mostradorFlujoCocina]
+  const jornadaId = jornadaAbierta?.id ?? null;
+  jornadaIdRef.current = jornadaId;
+
+  const filtrarPedidosFetch = useCallback(
+    (pedido) => pedidoCoincideFiltroCocinaFetch(pedido, { jornadaId }),
+    [jornadaId]
   );
+
+  const aplicarFiltrosQueryPedidosCocina = useCallback(
+    (query) => aplicarFiltrosQueryCocina(query, { jornadaId }),
+    [jornadaId]
+  );
+
   const compararPedidos = useCallback(
     (a, b) => new Date(a.created_at || 0) - new Date(b.created_at || 0),
     []
   );
 
-  const { pedidos, setPedidos, cargando } = usePedidosRealtime({
-    channelName,
-    negocioId,
-    filtrar: filtrarPedidos,
-    comparar: compararPedidos,
-  });
   const [actualizandoId, setActualizandoId] = useState(null);
   const [errorActualizacion, setErrorActualizacion] = useState(null);
+
+  const recargarJornadaAbierta = useCallback(
+    async ({ marcarConsultaListo = true } = {}) => {
+      if (!negocioId) {
+        setJornadaAbierta(null);
+        if (marcarConsultaListo) {
+          setJornadaConsultaListo(true);
+        }
+        return;
+      }
+
+      try {
+        const { data } = await cargarJornadaAbierta(supabase, negocioId);
+        setJornadaAbierta((prev) => (mismaJornadaAbierta(prev, data) ? prev : data));
+      } finally {
+        if (marcarConsultaListo) {
+          setJornadaConsultaListo(true);
+        }
+      }
+    },
+    [negocioId]
+  );
+
+  const recargarJornadaPorEventoPedido = useCallback(
+    (payload) => {
+      if (!negocioId) return;
+      if (
+        !eventoPedidoSugiereRecargarJornadaAbierta(
+          payload,
+          jornadaIdRef.current
+        )
+      ) {
+        return;
+      }
+      if (recargarJornadaEnVueloRef.current) return;
+
+      recargarJornadaEnVueloRef.current = true;
+      void recargarJornadaAbierta({ marcarConsultaListo: false }).finally(
+        () => {
+          recargarJornadaEnVueloRef.current = false;
+        }
+      );
+    },
+    [negocioId, recargarJornadaAbierta]
+  );
+
+  const { pedidos, setPedidos, cargando } = usePedidosRealtime({
+    channelName,
+    negocioId: jornadaConsultaListo ? negocioId : null,
+    filtrar: filtrarPedidosFetch,
+    comparar: compararPedidos,
+    aplicarFiltrosQuery: aplicarFiltrosQueryPedidosCocina,
+    onPostgresChange: recargarJornadaPorEventoPedido,
+  });
 
   pedidosRef.current = pedidos;
 
@@ -408,17 +474,8 @@ export default function VistaCocinaBase({ cocina, titulo, channelName, claseVist
     };
   }, [negocioId]);
 
-  const recargarJornadaAbierta = useCallback(async () => {
-    if (!negocioId) {
-      setJornadaAbierta(null);
-      return;
-    }
-
-    const { data } = await cargarJornadaAbierta(supabase, negocioId);
-    setJornadaAbierta(data);
-  }, [negocioId]);
-
   useEffect(() => {
+    setJornadaConsultaListo(false);
     void recargarJornadaAbierta();
   }, [recargarJornadaAbierta]);
 
@@ -453,7 +510,6 @@ export default function VistaCocinaBase({ cocina, titulo, channelName, claseVist
   }, [negocioId]);
 
   const reasignarJornadasProgramadas = useCallback(async () => {
-    const jornadaId = jornadaAbierta?.id;
     if (!negocioId || !jornadaId) return;
 
     const ahora = new Date();
@@ -485,7 +541,9 @@ export default function VistaCocinaBase({ cocina, titulo, channelName, claseVist
         }
       })
     );
-  }, [negocioId, jornadaAbierta?.id, minutosAnticipacion, setPedidos]);
+  }, [negocioId, jornadaId, minutosAnticipacion, setPedidos]);
+
+  reasignarJornadasProgramadasRef.current = reasignarJornadasProgramadas;
 
   useEffect(() => {
     if (!negocioId) return undefined;
@@ -493,14 +551,17 @@ export default function VistaCocinaBase({ cocina, titulo, channelName, claseVist
     const tick = () => {
       setRelojCocina(new Date());
       void recargarJornadaAbierta();
-      void reasignarJornadasProgramadas();
+      void reasignarJornadasProgramadasRef.current();
     };
 
-    tick();
     const intervaloId = setInterval(tick, INTERVALO_REASIGNACION_JORNADA_MS);
 
     return () => clearInterval(intervaloId);
-  }, [negocioId, recargarJornadaAbierta, reasignarJornadasProgramadas]);
+  }, [negocioId, recargarJornadaAbierta]);
+
+  useEffect(() => {
+    void reasignarJornadasProgramadas();
+  }, [reasignarJornadasProgramadas, pedidos]);
 
   const aplicarUpdatePedido = useCallback(
     (pedido, update) => {
@@ -569,17 +630,33 @@ export default function VistaCocinaBase({ cocina, titulo, channelName, claseVist
     [aplicarUpdatePedido]
   );
 
+  const pedidosVisibles = useMemo(
+    () =>
+      pedidos.filter((pedido) =>
+        pedidoVisibleEnCocina(
+          enriquecerLineasDetalleCocina(pedido, productos),
+          cocina,
+          productos,
+          mostradorFlujoCocina
+        )
+      ),
+    [pedidos, productos, cocina, mostradorFlujoCocina]
+  );
+
   const pedidosColumnaIzquierda = useMemo(
-    () => pedidos.filter((pedido) => pedidoVisibleEnCocinaColumnaIzquierda(pedido)),
-    [pedidos]
+    () =>
+      pedidosVisibles.filter((pedido) =>
+        pedidoVisibleEnCocinaColumnaIzquierda(pedido)
+      ),
+    [pedidosVisibles]
   );
 
   const pedidosDerechaBase = useMemo(
     () =>
-      pedidos.filter((pedido) =>
+      pedidosVisibles.filter((pedido) =>
         pedidoVisibleEnCocinaColumnaDerecha(pedido, mostradorFlujoCocina)
       ),
-    [pedidos, mostradorFlujoCocina]
+    [pedidosVisibles, mostradorFlujoCocina]
   );
 
   const pedidosMostradorDerecha = useMemo(
@@ -645,7 +722,7 @@ export default function VistaCocinaBase({ cocina, titulo, channelName, claseVist
           <p className="vista-operativa-subtitulo">
             Pedidos en preparación · actualización en tiempo real
           </p>
-          <span className="vista-operativa-contador">{pedidos.length} en cola</span>
+          <span className="vista-operativa-contador">{pedidosVisibles.length} en cola</span>
         </div>
         <BotonCerrarSesion />
       </header>
@@ -656,9 +733,9 @@ export default function VistaCocinaBase({ cocina, titulo, channelName, claseVist
         </p>
       ) : null}
 
-      {cargando ? (
+      {cargando || !jornadaConsultaListo ? (
         <p className="vista-operativa-vacio">Cargando pedidos...</p>
-      ) : pedidos.length === 0 ? (
+      ) : pedidosVisibles.length === 0 ? (
         <p className="vista-operativa-vacio">No hay pedidos en {titulo.toLowerCase()}</p>
       ) : (
         <div className="vista-cocina-dos-columnas">
