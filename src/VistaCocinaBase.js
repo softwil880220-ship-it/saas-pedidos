@@ -38,6 +38,12 @@ import {
   eventoPedidoSugiereRecargarJornadaAbierta,
   pedidoCoincideFiltroCocinaFetch,
 } from './pedidosQueryHelpers';
+import {
+  contarPedidosCocinaVisiblesEnLayout,
+  MENSAJE_NEGOCIO_SIN_CANALES_COCINA,
+  ordenarPedidosCocinaPresentacion,
+  resolverLayoutVistaCocina,
+} from './cocinaLayoutHelpers';
 import { queryConNegocio } from './tenantHelpers';
 import { usePedidosRealtime, useProductosRealtime } from './usePedidosRealtime';
 import {
@@ -177,7 +183,23 @@ function TarjetaPedidoCocina({
   );
 }
 
-function ColumnaCocina({ titulo, pedidos, vacioMensaje, resolverBadgeProgramado, ...tarjetaProps }) {
+function ColumnaCocina({
+  titulo,
+  pedidos,
+  vacioMensaje,
+  resolverBadgeProgramado,
+  gridAnchoCompleto,
+  ...tarjetaProps
+}) {
+  const gridClassName = gridAnchoCompleto
+    ? 'vista-operativa-grid vista-cocina-columna-grid vista-cocina-columna-grid--ancho-completo'
+    : 'vista-operativa-grid vista-cocina-columna-grid';
+
+  const pedidosOrdenados = useMemo(
+    () => ordenarPedidosCocinaPresentacion(pedidos),
+    [pedidos]
+  );
+
   return (
     <section className="vista-cocina-columna">
       <header className="vista-cocina-columna-cabecera">
@@ -187,8 +209,8 @@ function ColumnaCocina({ titulo, pedidos, vacioMensaje, resolverBadgeProgramado,
       {pedidos.length === 0 ? (
         <p className="vista-operativa-vacio vista-cocina-columna-vacio">{vacioMensaje}</p>
       ) : (
-        <div className="vista-operativa-grid vista-cocina-columna-grid">
-          {pedidos.map((pedido) => {
+        <div className={gridClassName}>
+          {pedidosOrdenados.map((pedido) => {
             const pedidoEnriquecido = enriquecerLineasDetalleCocina(
               pedido,
               tarjetaProps.productos
@@ -224,10 +246,14 @@ function ColumnaCocinaDerecha({
   jornadaAbiertaId,
   minutosAnticipacion,
   relojCocina,
+  mostrarTabsProgramados,
+  gridAnchoCompleto,
+  tituloColumna,
+  mensajeVacioColaMostradorRecoger,
   ...tarjetaProps
 }) {
   const pedidosFiltrados = useMemo(() => {
-    if (tabActivo === 'programados') {
+    if (mostrarTabsProgramados && tabActivo === 'programados') {
       return pedidosWhatsapp.filter((pedido) =>
         pedidoWhatsappEnTabProgramadosCocina(
           pedido,
@@ -249,6 +275,7 @@ function ColumnaCocinaDerecha({
 
     return [...pedidosMostrador, ...whatsappTiempoReal];
   }, [
+    mostrarTabsProgramados,
     tabActivo,
     pedidosMostrador,
     pedidosWhatsapp,
@@ -257,11 +284,16 @@ function ColumnaCocinaDerecha({
     relojCocina,
   ]);
 
+  const pedidosParaMostrar = useMemo(
+    () => ordenarPedidosCocinaPresentacion(pedidosFiltrados),
+    [pedidosFiltrados]
+  );
+
   const resolverBadgeProgramado = useCallback(
     (pedido) => {
       if (!esPedidoWhatsapp(pedido) || !esPedidoProgramado(pedido)) return null;
 
-      if (tabActivo === 'programados') {
+      if (mostrarTabsProgramados && tabActivo === 'programados') {
         return formatearProgramadoParaBadge(pedido.programado_para);
       }
 
@@ -278,39 +310,45 @@ function ColumnaCocinaDerecha({
 
       return null;
     },
-    [tabActivo, jornadaAbiertaId, minutosAnticipacion, relojCocina]
+    [mostrarTabsProgramados, tabActivo, jornadaAbiertaId, minutosAnticipacion, relojCocina]
   );
 
   const vacioMensaje =
-    tabActivo === 'programados'
+    mostrarTabsProgramados && tabActivo === 'programados'
       ? 'No hay pedidos programados en cola'
-      : 'No hay pedidos de mostrador ni recoger/domicilio en cola';
+      : mensajeVacioColaMostradorRecoger;
+
+  const gridClassName = gridAnchoCompleto
+    ? 'vista-operativa-grid vista-cocina-columna-grid vista-cocina-columna-grid--ancho-completo'
+    : 'vista-operativa-grid vista-cocina-columna-grid';
 
   return (
     <section className="vista-cocina-columna vista-cocina-columna-derecha">
-      <nav className="vista-cocina-columna-tabs" aria-label="Filtro de pedidos programados">
-        {TABS_COLUMNA_DERECHA.map(({ value, label }) => (
-          <button
-            key={value}
-            type="button"
-            className={`vista-cocina-columna-tab${tabActivo === value ? ' activo' : ''}`}
-            onClick={() => onTabChange(value)}
-          >
-            {label} ({conteosTabs[value] ?? 0})
-          </button>
-        ))}
-      </nav>
+      {mostrarTabsProgramados ? (
+        <nav className="vista-cocina-columna-tabs" aria-label="Filtro de pedidos programados">
+          {TABS_COLUMNA_DERECHA.map(({ value, label }) => (
+            <button
+              key={value}
+              type="button"
+              className={`vista-cocina-columna-tab${tabActivo === value ? ' activo' : ''}`}
+              onClick={() => onTabChange(value)}
+            >
+              {label} ({conteosTabs[value] ?? 0})
+            </button>
+          ))}
+        </nav>
+      ) : null}
 
       <header className="vista-cocina-columna-cabecera">
-        <h2 className="vista-cocina-columna-titulo">Mostrador y recoger/domicilio</h2>
-        <span className="vista-cocina-columna-contador">{pedidosFiltrados.length} en cola</span>
+        <h2 className="vista-cocina-columna-titulo">{tituloColumna}</h2>
+        <span className="vista-cocina-columna-contador">{pedidosParaMostrar.length} en cola</span>
       </header>
 
-      {pedidosFiltrados.length === 0 ? (
+      {pedidosParaMostrar.length === 0 ? (
         <p className="vista-operativa-vacio vista-cocina-columna-vacio">{vacioMensaje}</p>
       ) : (
-        <div className="vista-operativa-grid vista-cocina-columna-grid">
-          {pedidosFiltrados.map((pedido) => {
+        <div className={gridClassName}>
+          {pedidosParaMostrar.map((pedido) => {
             const pedidoEnriquecido = enriquecerLineasDetalleCocina(
               pedido,
               tarjetaProps.productos
@@ -338,7 +376,7 @@ function ColumnaCocinaDerecha({
 }
 
 export default function VistaCocinaBase({ cocina, titulo, channelName, claseVista }) {
-  const { negocioId } = useAuth();
+  const { negocioId, modulosNegocio, cargando: cargandoAuth } = useAuth();
   const { productos } = useProductosRealtime({
     channelName: `${channelName}-productos`,
     negocioId,
@@ -702,6 +740,35 @@ export default function VistaCocinaBase({ cocina, titulo, channelName, claseVist
     relojCocina,
   ]);
 
+  const layoutCocina = useMemo(
+    () =>
+      resolverLayoutVistaCocina({
+        habilitar_mesas: modulosNegocio.habilitar_mesas,
+        habilitar_mostrador: modulosNegocio.habilitar_mostrador,
+        habilitar_recoger_domicilio: modulosNegocio.habilitar_recoger_domicilio,
+        modulosCargados: !cargandoAuth,
+      }),
+    [
+      modulosNegocio.habilitar_mesas,
+      modulosNegocio.habilitar_mostrador,
+      modulosNegocio.habilitar_recoger_domicilio,
+      cargandoAuth,
+    ]
+  );
+
+  const contadorEncabezadoVisible = useMemo(
+    () =>
+      contarPedidosCocinaVisiblesEnLayout(layoutCocina, {
+        pedidosMesas: pedidosColumnaIzquierda,
+        pedidosMostradorRecoger: pedidosDerechaBase,
+      }),
+    [layoutCocina, pedidosColumnaIzquierda, pedidosDerechaBase]
+  );
+
+  const conteosTabsVisibles = layoutCocina.mostrarTabsProgramados
+    ? conteosTabsColumnaDerecha
+  : null;
+
   const tarjetaProps = {
     cocina,
     productos,
@@ -714,6 +781,13 @@ export default function VistaCocinaBase({ cocina, titulo, channelName, claseVist
     onMarcarEntregado: marcarEntregado,
   };
 
+  const contenedorColumnasClassName = layoutCocina.esDosColumnas
+    ? 'vista-cocina-dos-columnas'
+    : 'vista-cocina-dos-columnas vista-cocina-layout-una-columna';
+
+  const mostrarAlgunaColumna =
+    layoutCocina.mostrarColumnaMesas || layoutCocina.mostrarColumnaMostradorRecoger;
+
   return (
     <div className={`vista-operativa ${claseVista}`}>
       <header className="vista-operativa-header vista-operativa-header-con-acciones">
@@ -722,7 +796,7 @@ export default function VistaCocinaBase({ cocina, titulo, channelName, claseVist
           <p className="vista-operativa-subtitulo">
             Pedidos en preparación · actualización en tiempo real
           </p>
-          <span className="vista-operativa-contador">{pedidosVisibles.length} en cola</span>
+          <span className="vista-operativa-contador">{contadorEncabezadoVisible} en cola</span>
         </div>
         <BotonCerrarSesion />
       </header>
@@ -735,29 +809,42 @@ export default function VistaCocinaBase({ cocina, titulo, channelName, claseVist
 
       {cargando || !jornadaConsultaListo ? (
         <p className="vista-operativa-vacio">Cargando pedidos...</p>
-      ) : pedidosVisibles.length === 0 ? (
+      ) : layoutCocina.sinCanalesCocinaHabilitados ? (
+        <p className="vista-operativa-vacio">{MENSAJE_NEGOCIO_SIN_CANALES_COCINA}</p>
+      ) : contadorEncabezadoVisible === 0 ? (
         <p className="vista-operativa-vacio">No hay pedidos en {titulo.toLowerCase()}</p>
-      ) : (
-        <div className="vista-cocina-dos-columnas">
-          <ColumnaCocina
-            titulo="Mesas"
-            pedidos={pedidosColumnaIzquierda}
-            vacioMensaje="No hay pedidos de mesas en cola"
-            {...tarjetaProps}
-          />
-          <ColumnaCocinaDerecha
-            pedidosMostrador={pedidosMostradorDerecha}
-            pedidosWhatsapp={pedidosWhatsappDerecha}
-            tabActivo={tabColumnaDerecha}
-            onTabChange={setTabColumnaDerecha}
-            conteosTabs={conteosTabsColumnaDerecha}
-            jornadaAbiertaId={jornadaAbierta?.id ?? null}
-            minutosAnticipacion={minutosAnticipacion}
-            relojCocina={relojCocina}
-            {...tarjetaProps}
-          />
+      ) : mostrarAlgunaColumna ? (
+        <div className={contenedorColumnasClassName}>
+          {layoutCocina.mostrarColumnaMesas ? (
+            <ColumnaCocina
+              titulo="Mesas"
+              pedidos={pedidosColumnaIzquierda}
+              vacioMensaje="No hay pedidos de mesas en cola"
+              gridAnchoCompleto={layoutCocina.gridTarjetasAnchoCompleto}
+              {...tarjetaProps}
+            />
+          ) : null}
+          {layoutCocina.mostrarColumnaMostradorRecoger ? (
+            <ColumnaCocinaDerecha
+              pedidosMostrador={pedidosMostradorDerecha}
+              pedidosWhatsapp={pedidosWhatsappDerecha}
+              tabActivo={tabColumnaDerecha}
+              onTabChange={setTabColumnaDerecha}
+              conteosTabs={conteosTabsVisibles}
+              mostrarTabsProgramados={layoutCocina.mostrarTabsProgramados}
+              gridAnchoCompleto={layoutCocina.gridTarjetasAnchoCompleto}
+              tituloColumna={layoutCocina.tituloColumnaMostradorRecoger}
+              mensajeVacioColaMostradorRecoger={
+                layoutCocina.mensajeVacioColaMostradorRecoger
+              }
+              jornadaAbiertaId={jornadaAbierta?.id ?? null}
+              minutosAnticipacion={minutosAnticipacion}
+              relojCocina={relojCocina}
+              {...tarjetaProps}
+            />
+          ) : null}
         </div>
-      )}
+      ) : null}
     </div>
   );
 }
