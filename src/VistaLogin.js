@@ -31,6 +31,13 @@ export default function VistaLogin() {
 
   return (
     <div className="login-vista">
+      <header className="login-presentacion">
+        <img
+          src={`${process.env.PUBLIC_URL}/urtech-logo-horizontal-recto.svg`}
+          alt="Urtech, Inteligencia de negocios"
+          className="login-marca-imagen"
+        />
+      </header>
       <div className="login-tarjeta">
         <h1 className="login-titulo">Iniciar sesión</h1>
         <p className="login-subtitulo">Accede a tu negocio</p>

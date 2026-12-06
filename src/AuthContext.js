@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { resolverNumeroMesasNegocio } from './mesasRangosHelpers';
+import { marcarDispositivoConocidoUrtech } from './landingDispositivoHelpers';
 import { supabase } from './supabase';
 
 const AuthContext = createContext(null);
@@ -107,6 +108,9 @@ export function AuthProvider({ children }) {
 
       const sesionActual = data.session ?? null;
       setSession(sesionActual);
+      if (sesionActual) {
+        marcarDispositivoConocidoUrtech();
+      }
       setUsuario(await cargarUsuario(sesionActual?.user?.id));
       setCargando(false);
     };
@@ -119,6 +123,10 @@ export function AuthProvider({ children }) {
       setSession(sesionActual);
       setCargando(true);
       setErrorAuth(null);
+
+      if (sesionActual) {
+        marcarDispositivoConocidoUrtech();
+      }
 
       cargarUsuario(sesionActual?.user?.id).then((perfil) => {
         if (activo) {
@@ -154,6 +162,7 @@ export function AuthProvider({ children }) {
     const authUserId = data.session?.user?.id ?? data.user?.id;
     const perfil = await cargarUsuario(authUserId);
     setUsuario(perfil);
+    marcarDispositivoConocidoUrtech();
     navigate(rutaPorRol(perfil?.rol ?? null), { replace: true });
 
     return { error: null };

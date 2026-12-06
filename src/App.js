@@ -12,6 +12,8 @@ import './PanelClientes.css';
 import { AuthProvider, useAuth } from './AuthContext';
 import ProtectedRoute from './ProtectedRoute';
 import VistaLogin from './VistaLogin';
+import RutaInicio from './RutaInicio';
+import VistaLandingComida from './VistaLandingComida';
 import DashboardNav from './DashboardNav';
 import DashboardHeaderReservaMovil from './DashboardHeaderReservaMovil';
 import BotonCerrarSesion from './BotonCerrarSesion';
@@ -5709,12 +5711,13 @@ function App() {
         <RestaurarSeccionActiva />
         <Routes>
           <Route path="/login" element={<VistaLogin />} />
+          <Route path="/plataforma-comida" element={<VistaLandingComida />} />
           <Route
             path="/"
             element={
-              <ProtectedRoute rolesPermitidos={['dueno', 'administrador', 'cajero', 'mesero']}>
+              <RutaInicio>
                 <Dashboard />
-              </ProtectedRoute>
+              </RutaInicio>
             }
           />
           <Route
