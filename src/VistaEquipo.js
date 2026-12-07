@@ -7,11 +7,13 @@ import PanelCajeros from './PanelCajeros';
 import PanelPinSeguridad from './PanelPinSeguridad';
 import PanelAjustesMostrador from './PanelAjustesMostrador';
 import PanelAjustesRecogerDomicilio from './PanelAjustesRecogerDomicilio';
+import PanelAjustesCocina from './PanelAjustesCocina';
 import { useAuth } from './AuthContext';
 
 const ROLES_PIN_SEGURIDAD = ['dueno', 'administrador'];
 const ROLES_AJUSTES_MOSTRADOR = ['dueno', 'administrador'];
 const ROLES_AJUSTES_RECOGER_DOMICILIO = ['dueno', 'administrador'];
+const ROLES_AJUSTES_COCINA = ['dueno', 'administrador'];
 
 export default function VistaEquipo() {
   const { negocioId, rol } = useAuth();
@@ -20,6 +22,7 @@ export default function VistaEquipo() {
   const puedeConfigurarPin = ROLES_PIN_SEGURIDAD.includes(rol);
   const puedeConfigurarMostrador = ROLES_AJUSTES_MOSTRADOR.includes(rol);
   const puedeConfigurarRecogerDomicilio = ROLES_AJUSTES_RECOGER_DOMICILIO.includes(rol);
+  const puedeConfigurarCocina = ROLES_AJUSTES_COCINA.includes(rol);
 
   const tabsEquipo = useMemo(() => {
     const tabs = [{ value: 'usuarios', label: 'Usuarios' }];
@@ -32,8 +35,16 @@ export default function VistaEquipo() {
     if (puedeConfigurarRecogerDomicilio) {
       tabs.push({ value: 'ajustes-recoger-domicilio', label: 'Ajustes de Recoger/Domicilio' });
     }
+    if (puedeConfigurarCocina) {
+      tabs.push({ value: 'ajustes-cocina', label: 'Ajustes de Cocina' });
+    }
     return tabs;
-  }, [puedeConfigurarPin, puedeConfigurarMostrador, puedeConfigurarRecogerDomicilio]);
+  }, [
+    puedeConfigurarPin,
+    puedeConfigurarMostrador,
+    puedeConfigurarRecogerDomicilio,
+    puedeConfigurarCocina,
+  ]);
 
   const tabActivo = tabsEquipo.some((tab) => tab.value === tabEquipo)
     ? tabEquipo
@@ -68,6 +79,9 @@ export default function VistaEquipo() {
         ) : null}
         {tabActivo === 'ajustes-recoger-domicilio' && puedeConfigurarRecogerDomicilio ? (
           <PanelAjustesRecogerDomicilio negocioId={negocioId} />
+        ) : null}
+        {tabActivo === 'ajustes-cocina' && puedeConfigurarCocina ? (
+          <PanelAjustesCocina negocioId={negocioId} />
         ) : null}
       </main>
     </div>

@@ -51,6 +51,12 @@ import {
   esErrorRed,
   mensajeErrorOperacionRed,
 } from './networkHelpers';
+import {
+  guardarSilencioLocalCocina,
+  leerSilencioLocalCocina,
+  normalizarVolumenCocina,
+} from './cocinaSonidoLocal';
+import { useSonidoCocina } from './useSonidoCocina';
 
 const TABS_COLUMNA_DERECHA = [
   { value: 'tiempo-real', label: 'Tiempo real' },
@@ -377,10 +383,22 @@ function ColumnaCocinaDerecha({
 
 export default function VistaCocinaBase({ cocina, titulo, channelName, claseVista }) {
   const { negocioId, modulosNegocio, cargando: cargandoAuth } = useAuth();
-  const { productos } = useProductosRealtime({
+  const { productos, cargando: cargandoProductos } = useProductosRealtime({
     channelName: `${channelName}-productos`,
     negocioId,
   });
+  const [silenciadoLocal, setSilenciadoLocal] = useState(() => leerSilencioLocalCocina());
+  const [cocinaSonidoActivo, setCocinaSonidoActivo] = useState(true);
+  const [cocinaSonidoVolumen, setCocinaSonidoVolumen] = useState(70);
+  const {
+    desbloquear,
+    reproducir,
+    bloqueado,
+  } = useSonidoCocina({
+    silenciadoLocal,
+    cocinaSonidoActivo,
+  });
+  const [avisoComandaSinAudio, setAvisoComandaSinAudio] = useState(false);
   const { variantesCtx } = useVariantesCtx(negocioId, productos);
   const [nombresCapturaPorId, setNombresCapturaPorId] = useState({});
   const [mostradorFlujoCocina, setMostradorFlujoCocina] = useState(0);
@@ -391,7 +409,9 @@ export default function VistaCocinaBase({ cocina, titulo, channelName, claseVist
   const [jornadaConsultaListo, setJornadaConsultaListo] = useState(false);
   const [tabColumnaDerecha, setTabColumnaDerecha] = useState('tiempo-real');
   const [relojCocina, setRelojCocina] = useState(() => new Date());
+  const [cocinaConfigNegocioListo, setCocinaConfigNegocioListo] = useState(false);
   const pedidosRef = useRef([]);
+  const idsComandasTiempoRealVistosRef = useRef(null);
   const reasignarJornadasProgramadasRef = useRef(async () => {});
   const recargarJornadaEnVueloRef = useRef(false);
   const jornadaIdRef = useRef(null);
@@ -481,34 +501,170 @@ export default function VistaCocinaBase({ cocina, titulo, channelName, claseVist
   }, [errorActualizacion]);
 
   useEffect(() => {
+    idsComandasTiempoRealVistosRef.current = null;
+  }, [negocioId]);
+
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('wakeLock' in navigator)) {
+      return undefined;
+    }
+
+    let wakeLock = null;
+
+    const solicitarWakeLock = async () => {
+      if (document.visibilityState !== 'visible') {
+        return;
+      }
+
+      try {
+        if (wakeLock?.released === false) {
+          return;
+        }
+        wakeLock = await navigator.wakeLock.request('screen');
+      } catch {
+        // Sin permiso o API no disponible en este momento
+      }
+    };
+
+    const liberarWakeLock = () => {
+      if (!wakeLock) return;
+      const lock = wakeLock;
+      wakeLock = null;
+      void lock.release().catch(() => {});
+    };
+
+    const manejarVisibilidad = () => {
+      if (document.visibilityState === 'visible') {
+        void solicitarWakeLock();
+        return;
+      }
+      liberarWakeLock();
+    };
+
+    void solicitarWakeLock();
+    document.addEventListener('visibilitychange', manejarVisibilidad);
+
+    return () => {
+      document.removeEventListener('visibilitychange', manejarVisibilidad);
+      liberarWakeLock();
+    };
+  }, []);
+
+  useEffect(() => {
     if (!negocioId) {
       setMostradorFlujoCocina(0);
       setMinutosAnticipacion(MINUTOS_ANTICIPACION_COCINA_DEFAULT);
+      setCocinaSonidoActivo(true);
+      setCocinaSonidoVolumen(70);
+      setCocinaConfigNegocioListo(false);
       return;
     }
 
     let activo = true;
+    setCocinaConfigNegocioListo(false);
 
     const cargarConfigNegocio = async () => {
       const { data, error } = await supabase
         .from('negocios')
-        .select('mostrador_flujo_cocina, minutos_anticipacion_cocina')
+        .select(
+          'mostrador_flujo_cocina, minutos_anticipacion_cocina, cocina_sonido_activo, cocina_sonido_volumen'
+        )
         .eq('id', negocioId)
         .maybeSingle();
 
-      if (!activo || error) return;
+      if (!activo) return;
 
-      const flujo = Number(data?.mostrador_flujo_cocina);
-      setMostradorFlujoCocina(
-        Number.isFinite(flujo) && flujo >= 0 && flujo <= 3 ? flujo : 0
-      );
-      setMinutosAnticipacion(normalizarMinutosAnticipacionCocina(data?.minutos_anticipacion_cocina));
+      if (!error && data) {
+        const flujo = Number(data.mostrador_flujo_cocina);
+        setMostradorFlujoCocina(
+          Number.isFinite(flujo) && flujo >= 0 && flujo <= 3 ? flujo : 0
+        );
+        setMinutosAnticipacion(
+          normalizarMinutosAnticipacionCocina(data.minutos_anticipacion_cocina)
+        );
+        setCocinaSonidoActivo(data.cocina_sonido_activo !== false);
+        setCocinaSonidoVolumen(normalizarVolumenCocina(data.cocina_sonido_volumen));
+      }
+
+      if (activo) {
+        setCocinaConfigNegocioListo(true);
+      }
     };
 
     void cargarConfigNegocio();
 
     return () => {
       activo = false;
+    };
+  }, [negocioId]);
+
+  useEffect(() => {
+    if (!negocioId) return undefined;
+
+    /** Sondeo de cocina_sonido_* mientras la pestaña Cocina está visible. */
+    const INTERVALO_SONDEO_CONFIG_SONIDO_COCINA_MS = 30_000;
+
+    let activo = true;
+    let intervaloId = null;
+
+    const actualizarConfigSonidoSiCambio = (data) => {
+      const nuevoActivo = data.cocina_sonido_activo !== false;
+      const nuevoVolumen = normalizarVolumenCocina(data.cocina_sonido_volumen);
+
+      setCocinaSonidoActivo((anterior) =>
+        anterior === nuevoActivo ? anterior : nuevoActivo
+      );
+      setCocinaSonidoVolumen((anterior) =>
+        anterior === nuevoVolumen ? anterior : nuevoVolumen
+      );
+    };
+
+    const recargarConfigSonidoCocina = async () => {
+      const { data, error } = await supabase
+        .from('negocios')
+        .select('cocina_sonido_activo, cocina_sonido_volumen')
+        .eq('id', negocioId)
+        .maybeSingle();
+
+      if (!activo || error || !data) {
+        return;
+      }
+
+      actualizarConfigSonidoSiCambio(data);
+    };
+
+    const limpiarIntervalo = () => {
+      if (intervaloId == null) return;
+      clearInterval(intervaloId);
+      intervaloId = null;
+    };
+
+    const programarIntervalo = () => {
+      limpiarIntervalo();
+      if (document.visibilityState !== 'visible') {
+        return;
+      }
+      intervaloId = setInterval(() => {
+        void recargarConfigSonidoCocina();
+      }, INTERVALO_SONDEO_CONFIG_SONIDO_COCINA_MS);
+    };
+
+    const manejarVisibilidad = () => {
+      if (document.visibilityState === 'visible') {
+        void recargarConfigSonidoCocina();
+        programarIntervalo();
+        return;
+      }
+      limpiarIntervalo();
+    };
+
+    programarIntervalo();
+    document.addEventListener('visibilitychange', manejarVisibilidad);
+
+    return () => {
+      activo = false;
+      document.removeEventListener('visibilitychange', manejarVisibilidad);
+      limpiarIntervalo();
     };
   }, [negocioId]);
 
@@ -707,6 +863,110 @@ export default function VistaCocinaBase({ cocina, titulo, channelName, claseVist
     [pedidosDerechaBase]
   );
 
+  const pedidosTiempoRealTrabajo = useMemo(() => {
+    const jornadaAbiertaId = jornadaAbierta?.id ?? null;
+    const whatsappTiempoReal = pedidosWhatsappDerecha.filter((pedido) =>
+      pedidoWhatsappEnTabTiempoRealCocina(
+        pedido,
+        jornadaAbiertaId,
+        minutosAnticipacion,
+        relojCocina
+      )
+    );
+
+    return [...pedidosColumnaIzquierda, ...pedidosMostradorDerecha, ...whatsappTiempoReal];
+  }, [
+    pedidosColumnaIzquierda,
+    pedidosMostradorDerecha,
+    pedidosWhatsappDerecha,
+    jornadaAbierta?.id,
+    minutosAnticipacion,
+    relojCocina,
+  ]);
+
+  const listoParaDetectarSonido =
+    !cargando &&
+    jornadaConsultaListo &&
+    !cargandoProductos &&
+    cocinaConfigNegocioListo &&
+    Boolean(negocioId);
+
+  useEffect(() => {
+    if (!listoParaDetectarSonido) return;
+
+    if (idsComandasTiempoRealVistosRef.current === null) {
+      idsComandasTiempoRealVistosRef.current = new Set(
+        pedidosTiempoRealTrabajo.map((pedido) => String(pedido.id))
+      );
+      return;
+    }
+
+    let huboNuevos = false;
+
+    pedidosTiempoRealTrabajo.forEach((pedido) => {
+      const id = String(pedido.id);
+      if (!idsComandasTiempoRealVistosRef.current.has(id)) {
+        idsComandasTiempoRealVistosRef.current.add(id);
+        huboNuevos = true;
+      }
+    });
+
+    if (huboNuevos && bloqueado && cocinaSonidoActivo && !silenciadoLocal) {
+      setAvisoComandaSinAudio(true);
+    }
+
+    if (!cocinaSonidoActivo || !huboNuevos || silenciadoLocal || bloqueado) return;
+
+    void reproducir(cocinaSonidoVolumen);
+  }, [
+    listoParaDetectarSonido,
+    pedidosTiempoRealTrabajo,
+    cocinaSonidoActivo,
+    cocinaSonidoVolumen,
+    silenciadoLocal,
+    bloqueado,
+    reproducir,
+  ]);
+
+  const manejarBotonSonidoCocina = useCallback(async () => {
+    setAvisoComandaSinAudio(false);
+
+    if (bloqueado) {
+      const desbloqueado = await desbloquear();
+      if (!desbloqueado) return;
+      setSilenciadoLocal(false);
+      guardarSilencioLocalCocina(false);
+      return;
+    }
+
+    const siguienteSilenciado = !silenciadoLocal;
+    setSilenciadoLocal(siguienteSilenciado);
+    guardarSilencioLocalCocina(siguienteSilenciado);
+
+    if (!siguienteSilenciado) {
+      await desbloquear();
+    }
+  }, [bloqueado, desbloquear, silenciadoLocal]);
+
+  const mostrarAvisoComandaSinAudio =
+    avisoComandaSinAudio && bloqueado && cocinaSonidoActivo;
+
+  const etiquetaBotonSonidoCocina = mostrarAvisoComandaSinAudio
+    ? 'Nueva comanda: toca para activar sonido'
+    : bloqueado
+      ? 'Toca para activar sonido'
+      : silenciadoLocal
+        ? 'Sonido silenciado'
+        : 'Sonido activado';
+
+  const claseBotonSonidoCocina = mostrarAvisoComandaSinAudio
+    ? 'vista-cocina-sonido-btn vista-cocina-sonido-btn--activar vista-cocina-sonido-btn--aviso-comanda'
+    : bloqueado
+      ? 'vista-cocina-sonido-btn vista-cocina-sonido-btn--activar'
+      : silenciadoLocal
+        ? 'vista-cocina-sonido-btn vista-cocina-sonido-btn--silenciado'
+        : 'vista-cocina-sonido-btn';
+
   const conteosTabsColumnaDerecha = useMemo(() => {
     const jornadaId = jornadaAbierta?.id ?? null;
 
@@ -790,15 +1050,30 @@ export default function VistaCocinaBase({ cocina, titulo, channelName, claseVist
 
   return (
     <div className={`vista-operativa ${claseVista}`}>
-      <header className="vista-operativa-header vista-operativa-header-con-acciones">
-        <div className="vista-operativa-header-contenido">
+      <header
+        className={`vista-operativa-header vista-operativa-header-con-acciones vista-operativa-header-cocina${
+          mostrarAvisoComandaSinAudio ? ' vista-operativa-header-cocina-aviso-comanda' : ''
+        }`}
+      >
+        <div className="vista-cocina-header-fila-titulo">
           <h1>{titulo}</h1>
-          <p className="vista-operativa-subtitulo">
-            Pedidos en preparación · actualización en tiempo real
-          </p>
-          <span className="vista-operativa-contador">{contadorEncabezadoVisible} en cola</span>
+          <BotonCerrarSesion />
         </div>
-        <BotonCerrarSesion />
+        <p className="vista-operativa-subtitulo">
+          Pedidos en preparación · actualización en tiempo real
+        </p>
+        <span className="vista-operativa-contador">{contadorEncabezadoVisible} en cola</span>
+        {cocinaSonidoActivo ? (
+          <button
+            type="button"
+            className={`${claseBotonSonidoCocina} vista-cocina-header-sonido`}
+            onClick={() => void manejarBotonSonidoCocina()}
+            aria-pressed={!bloqueado && !silenciadoLocal}
+            aria-label={etiquetaBotonSonidoCocina}
+          >
+            {etiquetaBotonSonidoCocina}
+          </button>
+        ) : null}
       </header>
 
       {errorActualizacion ? (

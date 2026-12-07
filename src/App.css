@@ -3631,6 +3631,51 @@
   gap: 1rem;
 }
 
+.vista-operativa-header-acciones {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.vista-cocina-sonido-btn {
+  padding: 0.45rem 0.85rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #fff;
+  color: #475569;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  line-height: 1.3;
+  max-width: 12rem;
+  text-align: center;
+}
+
+.vista-cocina-sonido-btn:hover {
+  background: #f8fafc;
+  border-color: #94a3b8;
+}
+
+.vista-cocina-sonido-btn--activar {
+  border-color: #fdba74;
+  color: #c2410c;
+  background: #fff7ed;
+}
+
+.vista-cocina-sonido-btn--activar:hover {
+  background: #ffedd5;
+  border-color: #fb923c;
+}
+
+.vista-cocina-sonido-btn--silenciado {
+  border-color: #e2e8f0;
+  color: #64748b;
+  background: #f8fafc;
+}
+
 .vista-operativa-header-contenido {
   min-width: 0;
   flex: 1;
@@ -3650,6 +3695,98 @@
 
 .vista-cocina .vista-operativa-header {
   border-left: 5px solid #c2410c;
+}
+
+.vista-cocina2 .vista-operativa-header {
+  border-left: 5px solid #c2410c;
+}
+
+.vista-cocina .vista-operativa-header.vista-operativa-header-cocina,
+.vista-cocina2 .vista-operativa-header.vista-operativa-header-cocina {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.35rem;
+}
+
+.vista-cocina .vista-cocina-header-fila-titulo,
+.vista-cocina2 .vista-cocina-header-fila-titulo {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+}
+
+.vista-cocina .vista-cocina-header-fila-titulo h1,
+.vista-cocina2 .vista-cocina-header-fila-titulo h1 {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vista-cocina .vista-operativa-header-cocina .header-logout-btn,
+.vista-cocina2 .vista-operativa-header-cocina .header-logout-btn {
+  flex-shrink: 0;
+}
+
+.vista-cocina .vista-operativa-header-cocina .vista-operativa-contador,
+.vista-cocina2 .vista-operativa-header-cocina .vista-operativa-contador {
+  align-self: flex-start;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.vista-cocina .vista-cocina-header-sonido.vista-cocina-sonido-btn,
+.vista-cocina2 .vista-cocina-header-sonido.vista-cocina-sonido-btn {
+  align-self: flex-start;
+  width: auto;
+  max-width: 100%;
+  white-space: nowrap;
+  margin-top: 0.35rem;
+}
+
+@keyframes vista-cocina-header-aviso-comanda {
+  0%,
+  100% {
+    background-color: transparent;
+    box-shadow: none;
+  }
+  50% {
+    background-color: rgba(251, 146, 60, 0.14);
+    box-shadow: inset 0 0 0 1px rgba(251, 146, 60, 0.22);
+  }
+}
+
+.vista-cocina .vista-operativa-header-cocina-aviso-comanda,
+.vista-cocina2 .vista-operativa-header-cocina-aviso-comanda {
+  animation: vista-cocina-header-aviso-comanda 2.4s ease-in-out infinite;
+  border-radius: 0.35rem;
+}
+
+.vista-cocina-sonido-btn--aviso-comanda {
+  box-shadow: 0 0 0 1px rgba(251, 146, 60, 0.35);
+}
+
+@media (max-width: 640px) {
+  .vista-cocina .vista-operativa-header-cocina .header-logout-btn,
+  .vista-cocina2 .vista-operativa-header-cocina .header-logout-btn {
+    padding: 0.35rem 0.55rem;
+    font-size: 0.75rem;
+    line-height: 1.25;
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
+
+  .vista-cocina .vista-cocina-header-sonido.vista-cocina-sonido-btn,
+  .vista-cocina2 .vista-cocina-header-sonido.vista-cocina-sonido-btn {
+    align-self: stretch;
+    width: 100%;
+    font-size: 0.8125rem;
+    padding: 0.4rem 0.65rem;
+  }
 }
 
 .vista-repartidor .vista-operativa-header {
