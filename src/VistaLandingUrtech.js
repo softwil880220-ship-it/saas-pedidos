@@ -9,7 +9,7 @@ import {
 export default function VistaLandingUrtech() {
   return (
     <div className="lp-pagina">
-      <LandingEncabezado variante="inicio" />
+      <LandingEncabezado />
 
       <section className="lp-hero lp-hero-oscuro">
         <div className="lp-contenedor lp-hero-grid">
@@ -19,8 +19,9 @@ export default function VistaLandingUrtech() {
               Tecnología para operar y hacer crecer tu negocio.
             </h1>
             <p className="lp-hero-descripcion">
-              Urtech desarrolla soluciones digitales que hacen más eficiente tu operación
-              diaria y la convierten en información para decidir.
+              Urtech desarrolla soluciones digitales que impulsan la eficiencia de tu operación
+              diaria, generando información en tiempo real para tener más control y tomar mejores
+              decisiones.
             </p>
           </div>
           <aside className="lp-hero-panel" aria-label="Resumen visual">
@@ -32,7 +33,8 @@ export default function VistaLandingUrtech() {
               height={120}
             />
             <p className="lp-hero-panel-texto">
-              En tu operación diaria, cada módulo aporta información para decidir.
+              Tus operaciones se transforman en{' '}
+              <span className="lp-hero-panel-acento">información</span>.
             </p>
           </aside>
         </div>

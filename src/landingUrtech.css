@@ -55,24 +55,10 @@
   letter-spacing: -0.02em;
 }
 
-.lp-nav {
+.lp-encabezado-acciones {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
-  gap: 0.5rem 1rem;
-}
-
-.lp-nav-enlace {
-  color: #475569;
-  text-decoration: none;
-  font-size: 0.95rem;
-  font-weight: 500;
-  padding: 0.35rem 0.25rem;
-}
-
-.lp-nav-enlace:hover {
-  color: #0f172a;
+  flex-shrink: 0;
 }
 
 .lp-btn {
@@ -200,8 +186,15 @@
 .lp-hero-panel-texto {
   margin: 0;
   font-size: 1rem;
+  font-weight: 400;
   line-height: 1.55;
-  color: #e2e8f0;
+  color: #94a3b8;
+  text-align: center;
+}
+
+.lp-hero-panel-acento {
+  color: #fff;
+  font-weight: 600;
 }
 
 .lp-seccion {
@@ -342,6 +335,26 @@
   gap: 1.5rem;
 }
 
+.lp-franja-col {
+  text-align: left;
+}
+
+.lp-franja-icono {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: #1e293b;
+  border: 1.5px solid #cbd5e1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 0 14px;
+}
+
+.lp-franja-icono svg {
+  display: block;
+}
+
 .lp-franja-titulo {
   margin: 0 0 0.5rem;
   font-size: 1.05rem;
@@ -385,6 +398,20 @@
   text-decoration: underline;
 }
 
+.lp-volver-inicio {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #475569;
+  text-decoration: none;
+}
+
+.lp-volver-inicio:hover {
+  color: #0f172a;
+}
+
 @media (min-width: 720px) {
   .lp-hero-grid {
     grid-template-columns: 1.1fr 0.9fr;
@@ -414,5 +441,54 @@
 @media (min-width: 960px) {
   .lp-grilla-modulos {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Sin max-width activo, width:100% + padding horizontal desborda (< ~1140px). */
+@media (max-width: 1139px) {
+  .lp-contenedor {
+    box-sizing: border-box;
+  }
+}
+
+@media (max-width: 640px) {
+  .lp-encabezado-inner {
+    gap: 0.5rem;
+  }
+
+  .lp-marca {
+    min-width: 0;
+    flex-shrink: 1;
+  }
+
+  .lp-marca-texto {
+    font-size: 1.05rem;
+  }
+
+  .lp-btn-nav {
+    font-size: 0.85rem;
+    padding: 0.5rem 0.65rem;
+  }
+
+  .lp-hero-grid > * {
+    min-width: 0;
+  }
+
+  .lp-hero-panel-texto {
+    font-size: 0.95rem;
+  }
+
+  .lp-grilla-franja {
+    grid-template-columns: 1fr;
+  }
+
+  .lp-franja-icono {
+    width: 40px;
+    height: 40px;
+  }
+
+  .lp-franja-icono svg {
+    width: 22px;
+    height: 22px;
   }
 }

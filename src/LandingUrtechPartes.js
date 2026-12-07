@@ -25,57 +25,25 @@ function IconoChat() {
   );
 }
 
-export function LandingMarca({ enlaceInicio = false }) {
-  const contenido = (
-    <>
+export function LandingMarca() {
+  return (
+    <Link to="/" className="lp-marca">
       <img src={LOGO_URTECH_SRC} alt="" className="lp-logo" width={40} height={40} />
       <span className="lp-marca-texto">Urtech</span>
-    </>
+    </Link>
   );
-
-  if (enlaceInicio) {
-    return (
-      <Link to="/" className="lp-marca">
-        {contenido}
-      </Link>
-    );
-  }
-
-  return <div className="lp-marca">{contenido}</div>;
 }
 
-export function LandingEncabezado({ variante = 'inicio' }) {
+export function LandingEncabezado() {
   return (
     <header className="lp-encabezado">
       <div className="lp-contenedor lp-encabezado-inner">
-        <LandingMarca enlaceInicio={variante === 'comida'} />
-        <nav className="lp-nav" aria-label="Principal">
-          {variante === 'comida' ? (
-            <>
-              <Link to="/" className="lp-nav-enlace">
-                Inicio
-              </Link>
-              <a href="/#soluciones" className="lp-nav-enlace">
-                Soluciones
-              </a>
-              <a href="#contacto" className="lp-nav-enlace">
-                Contacto
-              </a>
-            </>
-          ) : (
-            <>
-              <a href="#soluciones" className="lp-nav-enlace">
-                Soluciones
-              </a>
-              <a href="#contacto" className="lp-nav-enlace">
-                Contacto
-              </a>
-            </>
-          )}
+        <LandingMarca />
+        <div className="lp-encabezado-acciones">
           <Link to="/login" className="lp-btn lp-btn-acento lp-btn-nav">
             Acceso usuarios
           </Link>
-        </nav>
+        </div>
       </div>
     </header>
   );
