@@ -19,6 +19,10 @@ import {
   pedidoEsDomicilioRepartidor,
   pedidoRepartidorExterno,
 } from './repartidorHelpers';
+import {
+  formatearFechaHoraEncabezadoJornadaNegocio,
+  formatearHoraZonaNegocio,
+} from './negocioTiempo';
 import { queryConNegocio } from './tenantHelpers';
 import {
   esProductoPorPeso,
@@ -879,13 +883,7 @@ export function formatearEncabezadoGrupoFecha(fecha) {
 export function formatearHoraPedidoLista(createdAt) {
   if (!createdAt) return '—';
 
-  return normalizarMeridianoHoraEs(
-    new Date(createdAt).toLocaleTimeString('es-MX', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: true,
-    })
-  );
+  return normalizarMeridianoHoraEs(formatearHoraZonaNegocio(createdAt));
 }
 
 export function agruparPedidosPorDia(pedidos) {
@@ -931,15 +929,7 @@ function formatearFechaHoraJornadaReporte(iso) {
   if (!iso) return '—';
 
   return capitalizarMesEnFechaJornada(
-    normalizarMeridianoHoraEs(
-      new Date(iso).toLocaleString('es-MX', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      })
-    )
+    normalizarMeridianoHoraEs(formatearFechaHoraEncabezadoJornadaNegocio(iso))
   );
 }
 

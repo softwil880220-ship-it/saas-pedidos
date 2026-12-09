@@ -26,6 +26,7 @@ import {
   construirUpdateEntregadoMostradorPendientes,
   formatearMoneda,
 } from './pedidosShared';
+import { ahoraNegocio } from './negocioTiempo';
 import { registrarPedidoMostrador } from './registrarPedidoMostrador';
 
 const TABS_MOSTRADOR = [
@@ -347,7 +348,7 @@ export default function VistaMostrador({
       supabase
         .from('pedidos')
         .update({
-          deleted_at: new Date().toISOString(),
+          deleted_at: ahoraNegocio().toISOString(),
           deleted_by: usuarioId ?? null,
           autorizado_por: autorizadoPor ?? null,
         })

@@ -1,4 +1,5 @@
 import { parseCantidadPieza, parseGramosLinea } from './productoUnidadVenta';
+import { ahoraNegocio } from './negocioTiempo';
 import { TIPOS_ENTREGA, calcularNumeroRondaSiguienteDesdePedidos } from './pedidosShared';
 import { supabase } from './supabase';
 import { payloadConNegocio, queryConNegocio } from './tenantHelpers';
@@ -975,7 +976,7 @@ export async function cerrarFolioMesa(folioId, cobro = {}) {
 
   const payload = {
     estado: 'cerrada',
-    cerrada_en: new Date().toISOString(),
+    cerrada_en: ahoraNegocio().toISOString(),
     cerrado_por: cobro.cerradoPor ?? null,
     subtotal: cobro.subtotal ?? 0,
     descuento_tipo: cobro.descuentoTipo ?? null,

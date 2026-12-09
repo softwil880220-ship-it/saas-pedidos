@@ -14,14 +14,14 @@ import {
   contarArticulosLineasDetalle,
   obtenerDesgloseLineasPedido,
 } from './pedidoDesglose';
+import { normalizarMeridianoHoraEs } from './jornadaHelpers';
+import { formatearHoraZonaNegocio } from './negocioTiempo';
 import { etiquetaFormaPagoRepartidor } from './repartidorHelpers';
 
 function formatearHora(createdAt) {
   if (!createdAt) return '';
-  return new Date(createdAt).toLocaleTimeString('es-MX', {
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+
+  return normalizarMeridianoHoraEs(formatearHoraZonaNegocio(createdAt));
 }
 
 function construirUrlLlamada(telefono) {

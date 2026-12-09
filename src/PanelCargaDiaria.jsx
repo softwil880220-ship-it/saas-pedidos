@@ -3,7 +3,10 @@ import { useAuth } from './AuthContext';
 import { cargarJornadaAbierta } from './jornadaHelpers';
 import ModalAutorizacionPin from './ModalAutorizacionPin';
 import { supabase } from './supabase';
-import { formatearCantidadConUnidadMedida } from './inventarioFormatoHelpers';
+import {
+  formatearCantidadConUnidadMedida,
+  formatearMarcaTiempoInventarioNegocio,
+} from './inventarioFormatoHelpers';
 import {
   asegurarIdEnCatalogoNegocio,
   asegurarJornadaCaptura,
@@ -26,15 +29,6 @@ function formularioCargaVacio() {
     cantidad: '',
     tipo: 'carga_inicial',
   };
-}
-
-function formatearFechaHoraCarga(createdAt) {
-  if (!createdAt) return '—';
-
-  return new Date(createdAt).toLocaleString('es-MX', {
-    dateStyle: 'short',
-    timeStyle: 'short',
-  });
 }
 
 function cantidadCargaValida(valor) {
@@ -411,7 +405,7 @@ export default function PanelCargaDiaria({ negocioId, rol }) {
                     Tipo: {ETIQUETAS_TIPO_CARGA[carga.tipo] || carga.tipo}
                   </p>
                   <p className="pedido-producto">
-                    Registrado: {formatearFechaHoraCarga(carga.created_at)}
+                    Registrado: {formatearMarcaTiempoInventarioNegocio(carga.created_at)}
                   </p>
                   <p className="pedido-producto">
                     Autorizado por: {resolverNombreUsuario(carga.autorizado_por)}

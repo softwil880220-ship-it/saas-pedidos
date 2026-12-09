@@ -1,4 +1,5 @@
 import { pedidoPerteneceJornada } from './jornadaHelpers';
+import { ahoraNegocio } from './negocioTiempo';
 import {
   TIPOS_ENTREGA,
   esPedidoWhatsapp,
@@ -60,7 +61,7 @@ export function pedidoEntregadoEnJornadaRepartidor(pedido, jornada) {
   if (pedido?.entregado_en) {
     const entregado = new Date(pedido.entregado_en);
     const desde = new Date(jornada.abierta_en);
-    const hasta = jornada.cerrada_en ? new Date(jornada.cerrada_en) : new Date();
+    const hasta = jornada.cerrada_en ? new Date(jornada.cerrada_en) : ahoraNegocio();
 
     if (Number.isFinite(entregado.getTime()) && entregado >= desde && entregado <= hasta) {
       return true;

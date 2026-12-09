@@ -12,7 +12,7 @@ import {
   pedidoCoincideFiltroMesaFolio,
   pedidoCoincideFiltroMostrador,
 } from './pedidosQueryHelpers';
-import { obtenerFechaHoyClave } from './pedidosShared';
+import * as negocioTiempo from './negocioTiempo';
 
 describe('modoDashboardDesdeTipoPedido', () => {
   test('mapea tipos de pedido al modo del dashboard', () => {
@@ -373,11 +373,12 @@ describe('paridad filtro dashboard legacy vs operativo (whatsapp)', () => {
    * puede incluir legacy por calendario y excluir operativo por jornada.
    */
   const jornadaId = 'jornada-abierta';
-  const hoyClave = obtenerFechaHoyClave();
-  const [anio, mes, dia] = hoyClave.split('-').map(Number);
-  const abiertaEn = new Date(anio, mes - 1, dia, 8, 0, 0, 0).toISOString();
-  const creadoDespuesAbierta = new Date(anio, mes - 1, dia, 10, 0, 0, 0).toISOString();
-  const creadoAntesAbierta = new Date(anio, mes - 1, dia, 6, 0, 0, 0).toISOString();
+  const hoyClave = '2026-09-12';
+
+  const { inicio: inicioDiaMerida } = negocioTiempo.obtenerRangoFechaClaveNegocio(hoyClave);
+  const abiertaEn = new Date(inicioDiaMerida.getTime() + 2 * 60 * 60 * 1000).toISOString();
+  const creadoDespuesAbierta = new Date(inicioDiaMerida.getTime() + 4 * 60 * 60 * 1000).toISOString();
+  const creadoAntesAbierta = new Date(inicioDiaMerida.getTime() + 60 * 60 * 1000).toISOString();
 
   function expectParidadWhatsapp(pedido, { jornadaId: jid = jornadaId, jornadaAbiertaEn = abiertaEn } = {}) {
     const opcionesLegacy = {

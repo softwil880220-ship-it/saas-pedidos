@@ -1,3 +1,8 @@
+import {
+  claveFechaEnZonaNegocio,
+  fechaHoyNegocio,
+  formatearHoraZonaNegocio,
+} from './negocioTiempo';
 import { queryConNegocio, payloadConNegocio } from './tenantHelpers';
 import { redondearMoneda } from './pedidoCarritoCalculos';
 import { construirPayloadEntregadoMostrador } from './pedidosShared';
@@ -14,13 +19,10 @@ export function puedeGestionarJornada(rol) {
 }
 
 export function formatearClaveFechaJornada(fecha) {
-  const year = fecha.getFullYear();
-  const month = String(fecha.getMonth() + 1).padStart(2, '0');
-  const day = String(fecha.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
+  return claveFechaEnZonaNegocio(fecha);
 }
 
-export function pedidoPerteneceJornada(pedido, jornada) {
+export function pedidoPerteneceJornada(pedido, jornada, hoyClave = fechaHoyNegocio()) {
   const jornadaId = jornada?.id;
   if (!pedido?.created_at || !jornadaId) return false;
 
@@ -32,10 +34,9 @@ export function pedidoPerteneceJornada(pedido, jornada) {
   if (!abiertaEn) return false;
 
   const fechaCreacion = new Date(pedido.created_at);
-  const hoyClave = formatearClaveFechaJornada(new Date());
 
   return (
-    formatearClaveFechaJornada(fechaCreacion) === hoyClave &&
+    claveFechaEnZonaNegocio(fechaCreacion) === hoyClave &&
     fechaCreacion >= new Date(abiertaEn)
   );
 }
@@ -56,13 +57,7 @@ export function normalizarMeridianoHoraEs(texto) {
 export function formatearHoraJornada(iso) {
   if (!iso) return '—';
 
-  return normalizarMeridianoHoraEs(
-    new Date(iso).toLocaleTimeString('es-MX', {
-      hour: 'numeric',
-      minute: '2-digit',
-      hour12: true,
-    })
-  );
+  return normalizarMeridianoHoraEs(formatearHoraZonaNegocio(iso, { hour: 'numeric' }));
 }
 
 export function esErrorJornadaDuplicada(error) {

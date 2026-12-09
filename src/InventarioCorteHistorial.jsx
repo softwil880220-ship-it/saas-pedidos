@@ -1,6 +1,7 @@
 import {
   formatearCantidadConUnidadMedida,
   formatearDiferenciaConUnidadMedida,
+  formatearMarcaTiempoInventarioNegocio,
 } from './inventarioFormatoHelpers';
 
 export function normalizarDetalleCorte(detalle) {
@@ -25,15 +26,6 @@ function claseDiferenciaCorteHistorial(diferencia) {
     : 'reportes-arqueo-diferencia reportes-arqueo-diferencia-positiva';
 }
 
-function formatearFechaHoraCorte(createdAt) {
-  if (!createdAt) return '—';
-
-  return new Date(createdAt).toLocaleString('es-MX', {
-    dateStyle: 'short',
-    timeStyle: 'short',
-  });
-}
-
 export function InventarioCorteCard({ snapshot, insumosPorId, resolverNombreUsuario }) {
   const autorizadoId = snapshot.autorizado_por || snapshot.creado_por;
   const etiquetaAutor =
@@ -54,7 +46,7 @@ export function InventarioCorteCard({ snapshot, insumosPorId, resolverNombreUsua
         <div className="reportes-arqueo-cabecera-info">
           <span className="inventario-corte-card-titulo">Corte de inventario</span>
           <time className="reportes-arqueo-fecha">
-            {formatearFechaHoraCorte(snapshot.created_at)}
+            {formatearMarcaTiempoInventarioNegocio(snapshot.created_at)}
           </time>
           <span className="reportes-arqueo-usuario">{etiquetaAutor}</span>
         </div>

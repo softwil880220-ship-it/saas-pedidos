@@ -3,10 +3,27 @@ import {
   formatearDiferenciaConUnidadMedida,
   formatearDiferenciaInventario,
   formatearEtiquetaCantidadPiezas,
+  formatearMarcaTiempoInventarioNegocio,
   redondearCantidadInventario,
   resolverEtiquetaUnidadMedida,
   textoCantidadInventario,
 } from './inventarioFormatoHelpers';
+
+const INSTANTE_MERIDA = '2026-12-09T18:40:00.000Z';
+
+function conZonaEquipoSimulada(timeZone, fn) {
+  const originalResolved = Intl.DateTimeFormat.prototype.resolvedOptions;
+  Intl.DateTimeFormat.prototype.resolvedOptions = function resolvedOptions() {
+    const base = originalResolved.call(this);
+    return { ...base, timeZone };
+  };
+
+  try {
+    fn();
+  } finally {
+    Intl.DateTimeFormat.prototype.resolvedOptions = originalResolved;
+  }
+}
 
 describe('inventarioFormatoHelpers', () => {
   test('redondearCantidadInventario corrige errores de punto flotante', () => {
@@ -95,6 +112,28 @@ describe('inventarioFormatoHelpers', () => {
       expect(formatearEtiquetaCantidadPiezas(2)).toBe('2 piezas');
       expect(formatearEtiquetaCantidadPiezas(-1)).toBe('-1 piezas');
       expect(formatearEtiquetaCantidadPiezas(0)).toBe('0 piezas');
+    });
+  });
+
+  describe('formatearMarcaTiempoInventarioNegocio', () => {
+    test('marca en Mérida con equipo en America/New_York', () => {
+      conZonaEquipoSimulada('America/New_York', () => {
+        expect(formatearMarcaTiempoInventarioNegocio(INSTANTE_MERIDA)).toBe(
+          '09/12/26, 12:40 p.m.'
+        );
+      });
+    });
+
+    test('marca en Mérida con equipo en Asia/Tokyo', () => {
+      conZonaEquipoSimulada('Asia/Tokyo', () => {
+        expect(formatearMarcaTiempoInventarioNegocio(INSTANTE_MERIDA)).toBe(
+          '09/12/26, 12:40 p.m.'
+        );
+      });
+    });
+
+    test('vacío devuelve em dash', () => {
+      expect(formatearMarcaTiempoInventarioNegocio(null)).toBe('—');
     });
   });
 });

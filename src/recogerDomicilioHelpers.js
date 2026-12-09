@@ -1,4 +1,5 @@
 import { normalizarMeridianoHoraEs, pedidoPerteneceJornada } from './jornadaHelpers';
+import { ahoraNegocio, formatearHoraZonaNegocio } from './negocioTiempo';
 import {
   STATUS_PENDIENTE_REPARTIDOR,
   TIPOS_ENTREGA,
@@ -291,7 +292,7 @@ export function construirPayloadAsignacionRepartidor(
     status: 'enviado',
     repartidor_usuario_id: repartidorExterno ? null : repartidorUsuarioId,
     repartidor_externo: Boolean(repartidorExterno),
-    repartidor_asignado_en: new Date().toISOString(),
+    repartidor_asignado_en: ahoraNegocio().toISOString(),
     ...payloadStatusCocinasParaStatusGlobal(pedido, 'enviado'),
   };
 }
@@ -303,7 +304,7 @@ export function construirPayloadAvancePedidoRecogerDomicilio(pedido) {
   if (payload.status === 'entregado' && !pedido?.entregado_en) {
     return {
       ...payload,
-      entregado_en: new Date().toISOString(),
+      entregado_en: ahoraNegocio().toISOString(),
     };
   }
 
@@ -371,9 +372,8 @@ export function obtenerMensajeWhatsAppPedidoRecoger(pedido) {
 export function formatearHoraPedidoRecoger(createdAt) {
   if (!createdAt) return '';
 
-  const fecha = new Date(createdAt);
   return normalizarMeridianoHoraEs(
-    fecha.toLocaleTimeString('es-MX', {
+    formatearHoraZonaNegocio(createdAt, {
       hour: 'numeric',
       minute: '2-digit',
       hour12: true,

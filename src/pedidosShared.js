@@ -1,9 +1,21 @@
 import {
+  ahoraNegocio,
+  claveFechaEnZonaNegocio,
+  fechaHoyNegocio,
+  formatearFechaHoraZonaNegocio,
+  formatearHoraZonaNegocio,
+  obtenerRangoFechaClaveNegocio,
+} from './negocioTiempo';
+import {
   esProductoPorPeso,
   obtenerNombreBaseLinea,
   parseGramosLinea,
 } from './productoUnidadVenta';
 import { formatearDetalleVariantesLineaSoloValor } from './variantesDinamicas';
+
+function marcaTiempoNegocioIso() {
+  return ahoraNegocio().toISOString();
+}
 
 export const TIPOS_ENTREGA = {
   CAJA: 'caja',
@@ -213,7 +225,7 @@ export function construirUpdateAlMarcarCocinaLista(pedido, cocina) {
       pedido.tipo
     );
     if (pedido.tipo === 'mostrador') {
-      update.mostrador_listo_at = new Date().toISOString();
+      update.mostrador_listo_at = marcaTiempoNegocioIso();
     }
   }
 
@@ -508,22 +520,20 @@ export function pedidoPendienteEntregaMostrador(pedido) {
 }
 
 export function formatearClaveFecha(fecha) {
-  const year = fecha.getFullYear();
-  const month = String(fecha.getMonth() + 1).padStart(2, '0');
-  const day = String(fecha.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
+  return claveFechaEnZonaNegocio(fecha);
 }
 
 export function obtenerFechaHoyClave() {
-  return formatearClaveFecha(new Date());
+  return fechaHoyNegocio();
+}
+
+export function pedidoEsDelDiaHoy(pedido, hoyClave = obtenerFechaHoyClave()) {
+  if (!pedido?.created_at) return false;
+  return claveFechaEnZonaNegocio(new Date(pedido.created_at)) === hoyClave;
 }
 
 export function obtenerRangoFechaClave(claveFecha) {
-  const [year, month, day] = claveFecha.split('-').map(Number);
-  return {
-    inicio: new Date(year, month - 1, day, 0, 0, 0, 0),
-    fin: new Date(year, month - 1, day, 23, 59, 59, 999),
-  };
+  return obtenerRangoFechaClaveNegocio(claveFecha);
 }
 
 export function pedidoEntregadoMostradorHoy(pedido, hoyClave = obtenerFechaHoyClave()) {
@@ -535,13 +545,11 @@ export function pedidoEntregadoMostradorHoy(pedido, hoyClave = obtenerFechaHoyCl
     return false;
   }
 
-  return (
-    formatearClaveFecha(new Date(pedido.mostrador_entregado_at)) === hoyClave
-  );
+  return claveFechaEnZonaNegocio(new Date(pedido.mostrador_entregado_at)) === hoyClave;
 }
 
 export function determinarStatusInicialMostrador(mostradorFlujoCocina, pedidoEnriquecido) {
-  const ahora = new Date().toISOString();
+  const ahora = marcaTiempoNegocioIso();
 
   if (mostradorFlujoCocina === 0) {
     return {
@@ -573,7 +581,7 @@ export function construirUpdateMostradorEnPreparacion(pedido) {
 
   return {
     status: 'en-preparacion',
-    mostrador_en_preparacion_at: new Date().toISOString(),
+    mostrador_en_preparacion_at: marcaTiempoNegocioIso(),
   };
 }
 
@@ -584,14 +592,14 @@ export function construirUpdateMostradorEntregado(pedido) {
 
   return {
     status: 'entregado',
-    mostrador_entregado_at: new Date().toISOString(),
+    mostrador_entregado_at: marcaTiempoNegocioIso(),
   };
 }
 
 export function construirPayloadEntregadoMostrador(mostradorEntregadoAt) {
   return {
     status: 'entregado',
-    mostrador_entregado_at: mostradorEntregadoAt ?? new Date().toISOString(),
+    mostrador_entregado_at: mostradorEntregadoAt ?? marcaTiempoNegocioIso(),
   };
 }
 
@@ -640,7 +648,7 @@ export function etiquetaCanalEntregaCocina(tipoEntrega) {
 export function formatearFechaHoraCocina(createdAt) {
   if (!createdAt) return '—';
 
-  return new Date(createdAt).toLocaleString('es-MX', {
+  return formatearFechaHoraZonaNegocio(createdAt, {
     day: 'numeric',
     month: 'short',
     year: 'numeric',

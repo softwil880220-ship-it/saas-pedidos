@@ -1,6 +1,7 @@
 import {
   calcularUmbralTiempoReal,
   cruzoUmbralTiempoReal,
+  datetimeLocalDesdeIso,
   esPedidoProgramado,
   formatearProgramadoParaBadge,
   necesitaReasignacionJornadaProgramado,
@@ -88,7 +89,14 @@ describe('pedidosProgramadosHelpers', () => {
 
   test('programadoParaDesdeForm devuelve null si no está programado', () => {
     expect(programadoParaDesdeForm(false, '2026-08-30T18:00')).toBe(null);
-    expect(programadoParaDesdeForm(true, '2026-08-30T18:00')).toMatch(/T/);
+    expect(programadoParaDesdeForm(true, '2026-08-30T18:00')).toBe(
+      '2026-08-31T00:00:00.000Z'
+    );
+  });
+
+  test('datetimeLocalDesdeIso muestra captura en hora Mérida', () => {
+    expect(datetimeLocalDesdeIso('2026-08-31T00:00:00.000Z')).toBe('2026-08-30T18:00');
+    expect(datetimeLocalDesdeIso(null)).toBe('');
   });
 
   test('formatearProgramadoParaBadge incluye hora legible', () => {

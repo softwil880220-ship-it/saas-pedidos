@@ -9,7 +9,7 @@ import {
 } from './inventarioSnapshotHelpers';
 import { cargarJornadaAbierta } from './jornadaHelpers';
 import ModalAutorizacionPin from './ModalAutorizacionPin';
-import { formatearClaveFecha, obtenerRangoFechaClave } from './pedidosShared';
+import { obtenerFechaHoyClave, obtenerRangoFechaClave } from './pedidosShared';
 import { supabase } from './supabase';
 import { InventarioCorteHistorialLista } from './InventarioCorteHistorial';
 import {
@@ -26,15 +26,6 @@ const ROLES_CAPTURA_SNAPSHOT_DIRECTA = ['dueno', 'administrador'];
 
 const CAMPOS_PEDIDO_SNAPSHOT =
   'id, jornada_id, created_at, deleted_at, lineas_detalle, tipo';
-
-function formatearFechaHoraSnapshot(createdAt) {
-  if (!createdAt) return '—';
-
-  return new Date(createdAt).toLocaleString('es-MX', {
-    dateStyle: 'short',
-    timeStyle: 'short',
-  });
-}
 
 function crearCapturaVaciaPorInsumos(insumos) {
   return Object.fromEntries(
@@ -95,7 +86,7 @@ async function cargarPedidosJornada(negocioId, jornada) {
     return [];
   }
 
-  const hoyClave = formatearClaveFecha(new Date());
+  const hoyClave = obtenerFechaHoyClave();
   const { fin } = obtenerRangoFechaClave(hoyClave);
 
   const [resultadoJornada, resultadoLegacy] = await Promise.all([

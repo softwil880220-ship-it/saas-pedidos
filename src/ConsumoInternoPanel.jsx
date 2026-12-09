@@ -21,21 +21,13 @@ import {
 import useCarritoPedido from './useCarritoPedido';
 import { useProductosRealtime } from './usePedidosRealtime';
 import useVariantesCtx from './useVariantesCtx';
+import { formatearMarcaTiempoInventarioNegocio } from './inventarioFormatoHelpers';
 import { formatearLineaResumen } from './variantesDinamicas';
 
 const MENSAJE_CONSUMO_SIN_JORNADA_ABIERTA =
   'Debes abrir una jornada antes de registrar consumo de empleados.';
 
 const ROLES_CAPTURA_CONSUMO_DIRECTA = ['dueno', 'administrador'];
-
-function formatearFechaHoraConsumo(createdAt) {
-  if (!createdAt) return '—';
-
-  return new Date(createdAt).toLocaleString('es-MX', {
-    dateStyle: 'short',
-    timeStyle: 'short',
-  });
-}
 
 function variantesParaPersistir(variantes) {
   if (!variantes || typeof variantes !== 'object') return null;
@@ -534,7 +526,7 @@ export default function ConsumoInternoPanel({ negocioId, rol }) {
                     <p className="pedido-producto">Detalle: {resumenVariantes}</p>
                   ) : null}
                   <p className="pedido-producto">
-                    Registrado: {formatearFechaHoraConsumo(consumo.created_at)}
+                    Registrado: {formatearMarcaTiempoInventarioNegocio(consumo.created_at)}
                   </p>
                   <p className="pedido-producto">
                     Autorizado por: {resolverNombreUsuario(consumo.autorizado_por)}

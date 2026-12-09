@@ -9,6 +9,7 @@ import {
 import { tituloAutorizacionPinPedido } from './pedidoEdicionHelpers';
 import { calcularNumeroRondaSiguienteDesdePedidos } from './pedidosShared';
 import { sincronizarNumeroRondaSiguienteFolio } from './pedidoCarritoStorage';
+import { ahoraNegocio } from './negocioTiempo';
 import { queryConNegocio } from './tenantHelpers';
 import { supabase } from './supabase';
 function etiquetaResumenRondas(cantidad) {
@@ -84,7 +85,7 @@ export default function MesaRondasEnviadas({
       supabase
         .from('pedidos')
         .update({
-          deleted_at: new Date().toISOString(),
+          deleted_at: ahoraNegocio().toISOString(),
           deleted_by: usuarioId ?? null,
           autorizado_por: autorizadoPor ?? null,
         })

@@ -10,6 +10,10 @@ import {
 import './App.css';
 import './PanelClientes.css';
 import { AuthProvider, useAuth } from './AuthContext';
+import { ahoraNegocio, claveFechaEnZonaNegocio, formatearHoraZonaNegocio } from './negocioTiempo';
+import { ZONA_NEGOCIO } from './zonaNegocio';
+import { RelojNegocioProvider, useRelojNegocio } from './RelojNegocioContext';
+import AvisoRelojDesincronizado from './AvisoRelojDesincronizado';
 import ProtectedRoute from './ProtectedRoute';
 import VistaLogin from './VistaLogin';
 import RutaInicio from './RutaInicio';
@@ -39,6 +43,9 @@ import {
   etiquetaCocinaProducto,
   formatearMoneda,
   normalizarCocinaProducto,
+  obtenerFechaHoyClave,
+  obtenerRangoFechaClave,
+  pedidoEsDelDiaHoy,
   TIPOS_ENTREGA,
 } from './pedidosShared';
 import VistaRecogerDomicilio from './VistaRecogerDomicilio';
@@ -388,14 +395,6 @@ function sumarCampoFoliosMesas(foliosLista, campo) {
   return redondearMoneda(
     (foliosLista || []).reduce((suma, folio) => suma + (Number(folio[campo]) || 0), 0)
   );
-}
-
-function obtenerRangoFechaClave(claveFecha) {
-  const [year, month, day] = claveFecha.split('-').map(Number);
-  return {
-    inicio: new Date(year, month - 1, day, 0, 0, 0, 0),
-    fin: new Date(year, month - 1, day, 23, 59, 59, 999),
-  };
 }
 
 function crearArqueoContadoVacio() {
@@ -859,34 +858,32 @@ function esPedidoWhatsapp(pedido) {
   return !pedido.tipo || pedido.tipo === 'whatsapp';
 }
 
-function formatearClaveFecha(fecha) {
-  const year = fecha.getFullYear();
-  const month = String(fecha.getMonth() + 1).padStart(2, '0');
-  const day = String(fecha.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
-function obtenerFechaHoy() {
-  return formatearClaveFecha(new Date());
-}
+const obtenerFechaHoy = obtenerFechaHoyClave;
 
 function pedidoPerteneceJornadaDashboard(pedido, jornadaId, hoyClave, abiertaEn) {
-  return pedidoPerteneceJornada(pedido, { id: jornadaId, abierta_en: abiertaEn });
+  return pedidoPerteneceJornada(pedido, { id: jornadaId, abierta_en: abiertaEn }, hoyClave);
 }
 
-function formatearHoraRelojDashboard(fecha = new Date()) {
-  const horas12 = fecha.getHours() % 12 || 12;
-  const minutos = String(fecha.getMinutes()).padStart(2, '0');
-  const periodo = fecha.getHours() >= 12 ? 'p.m.' : 'a.m.';
-
-  return `${horas12}:${minutos} ${periodo}`;
+function formatearHoraRelojDashboard(fecha = ahoraNegocio()) {
+  return normalizarMeridianoHoraEs(
+    formatearHoraZonaNegocio(fecha, { hour: 'numeric', minute: '2-digit' })
+  );
 }
 
-function formatearFechaCompleta(fecha = new Date()) {
-  const diaSemana = fecha.toLocaleDateString('es-MX', { weekday: 'long' });
-  const dia = fecha.getDate();
-  const mes = fecha.toLocaleDateString('es-MX', { month: 'long' });
-  const anio = fecha.getFullYear();
+function formatearFechaCompleta(fecha = ahoraNegocio()) {
+  const diaSemana = fecha.toLocaleDateString('es-MX', {
+    weekday: 'long',
+    timeZone: ZONA_NEGOCIO,
+  });
+  const dia = new Intl.DateTimeFormat('es-MX', {
+    day: 'numeric',
+    timeZone: ZONA_NEGOCIO,
+  }).format(fecha);
+  const mes = fecha.toLocaleDateString('es-MX', { month: 'long', timeZone: ZONA_NEGOCIO });
+  const anio = new Intl.DateTimeFormat('es-MX', {
+    year: 'numeric',
+    timeZone: ZONA_NEGOCIO,
+  }).format(fecha);
   const diaCapitalizado = diaSemana.charAt(0).toUpperCase() + diaSemana.slice(1);
   const hora = formatearHoraRelojDashboard(fecha);
 
@@ -894,27 +891,16 @@ function formatearFechaCompleta(fecha = new Date()) {
 }
 
 function esMismoDia(fechaA, fechaB) {
-  return formatearClaveFecha(fechaA) === formatearClaveFecha(fechaB);
-}
-
-function formatearHora(fecha) {
-  return normalizarMeridianoHoraEs(
-    fecha.toLocaleTimeString('es-MX', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: true,
-    })
-  );
+  return claveFechaEnZonaNegocio(fechaA) === claveFechaEnZonaNegocio(fechaB);
 }
 
 function formatearHoraPedido(createdAt) {
   if (!createdAt) return '';
 
   const fecha = new Date(createdAt);
-  const ahora = new Date();
-  const ayer = new Date(ahora);
-  ayer.setDate(ayer.getDate() - 1);
-  const hora = formatearHora(fecha);
+  const ahora = ahoraNegocio();
+  const ayer = new Date(ahora.getTime() - 86_400_000);
+  const hora = normalizarMeridianoHoraEs(formatearHoraZonaNegocio(createdAt));
 
   if (esMismoDia(fecha, ahora)) return `hoy ${hora}`;
   if (esMismoDia(fecha, ayer)) return `ayer ${hora}`;
@@ -922,6 +908,7 @@ function formatearHoraPedido(createdAt) {
   const fechaCorta = fecha.toLocaleDateString('es-MX', {
     day: 'numeric',
     month: 'short',
+    timeZone: ZONA_NEGOCIO,
   });
 
   return `${fechaCorta} ${hora}`;
@@ -978,6 +965,8 @@ function esMobileDashboardInicial() {
 const ROLES_VENTAS_TOTALES_DASHBOARD = ['dueno', 'administrador'];
 
 function Dashboard() {
+  const { tick } = useRelojNegocio();
+  const hoyClaveReloj = useMemo(() => obtenerFechaHoy(), [tick]);
   const location = useLocation();
   const { negocioId, session, rol, usuario, modulosNegocio, numeroMesasNegocio } =
     useAuth();
@@ -1063,9 +1052,9 @@ function Dashboard() {
         jornadaId: jornadaAbierta?.id ?? null,
         jornadaAbiertaEn: jornadaAbierta?.abierta_en ?? null,
         filtroFechaClave: filtroFecha,
-        hoyClave: obtenerFechaHoy(),
+        hoyClave: hoyClaveReloj,
       }),
-    [jornadaAbierta?.id, jornadaAbierta?.abierta_en, filtroFecha]
+    [jornadaAbierta?.id, jornadaAbierta?.abierta_en, filtroFecha, hoyClaveReloj]
   );
 
   const aplicarFiltrosQueryPedidosDashboard = useCallback(
@@ -1074,9 +1063,9 @@ function Dashboard() {
         jornadaId: jornadaAbierta?.id ?? null,
         jornadaAbiertaEn: jornadaAbierta?.abierta_en ?? null,
         filtroFechaClave: filtroFecha,
-        hoyClave: obtenerFechaHoy(),
+        hoyClave: hoyClaveReloj,
       }),
-    [jornadaAbierta?.id, jornadaAbierta?.abierta_en, filtroFecha]
+    [jornadaAbierta?.id, jornadaAbierta?.abierta_en, filtroFecha, hoyClaveReloj]
   );
 
   const {
@@ -2581,7 +2570,7 @@ function Dashboard() {
 
   const pedidosModoActual = pedidos.filter((pedido) => pedido.tipo === 'presencial');
 
-  const hoyClave = obtenerFechaHoy();
+  const hoyClave = hoyClaveReloj;
   const pedidosHoyTodos = jornadaAbierta?.id
     ? pedidos.filter((pedido) =>
         pedidoPerteneceJornadaDashboard(
@@ -2724,7 +2713,7 @@ function Dashboard() {
       supabase
         .from('pedidos')
         .update({
-          deleted_at: new Date().toISOString(),
+          deleted_at: ahoraNegocio().toISOString(),
           deleted_by: usuario?.id ?? null,
           autorizado_por: autorizadoPor,
         })
@@ -3016,9 +3005,6 @@ function Dashboard() {
     return (data || [])[0] ?? null;
   };
 
-  const pedidoEsDelDiaHoy = (pedido) =>
-    formatearClaveFecha(new Date(pedido.created_at || 0)) === hoyClave;
-
   const abrirModalPedidoBloqueadoArqueo = (
     mensaje,
     titulo = TITULO_MODAL_PEDIDO_BLOQUEADO_ARQUEO
@@ -3036,7 +3022,7 @@ function Dashboard() {
 
   const verificarArqueoDelDiaBloqueaPedido = async (pedido, mensajeBloqueo) => {
     const debeVerificar =
-      pedido.tipo === 'presencial' ? filtroFecha === hoyClave : pedidoEsDelDiaHoy(pedido);
+      pedido.tipo === 'presencial' ? filtroFecha === hoyClave : pedidoEsDelDiaHoy(pedido, hoyClave);
 
     if (!debeVerificar) {
       return false;
@@ -3207,13 +3193,11 @@ function Dashboard() {
     };
 
     const optimisticId = crearIdOptimisticoPedido();
-    const ahora = new Date().toISOString();
     const payloadInsert = payloadConNegocio(payload, negocioId);
     const pedidoOptimista = {
       id: optimisticId,
       ...payloadInsert,
-      created_at: ahora,
-      updated_at: ahora,
+      updated_at: ahoraNegocio().toISOString(),
     };
 
     guardarPedidoPendienteSync({
@@ -5708,10 +5692,11 @@ function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <ScrollArribaRutasPublicas />
-        <PersistirSeccionActiva />
-        <RestaurarSeccionActiva />
-        <Routes>
+        <RelojNegocioProvider>
+          <ScrollArribaRutasPublicas />
+          <PersistirSeccionActiva />
+          <RestaurarSeccionActiva />
+          <Routes>
           <Route path="/login" element={<VistaLogin />} />
           <Route path="/plataforma-comida" element={<VistaLandingComida />} />
           <Route
@@ -5800,7 +5785,8 @@ function App() {
               </ProtectedRoute>
             }
           />
-        </Routes>
+          </Routes>
+          <AvisoRelojDesincronizado />
         {process.env.REACT_APP_ENV === 'development' && (
           <span
             style={{
@@ -5822,6 +5808,7 @@ function App() {
             DEV
           </span>
         )}
+        </RelojNegocioProvider>
       </AuthProvider>
     </BrowserRouter>
   );

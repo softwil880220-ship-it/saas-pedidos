@@ -3,6 +3,8 @@ import './App.css';
 import './VistaCocinaMostrador.css';
 import BotonCerrarSesion from './BotonCerrarSesion';
 import { useAuth } from './AuthContext';
+import { ahoraNegocio } from './negocioTiempo';
+import { useRelojNegocio } from './RelojNegocioContext';
 import { cargarJornadaAbierta } from './jornadaHelpers';
 import {
   esPedidoProgramado,
@@ -408,7 +410,9 @@ export default function VistaCocinaBase({ cocina, titulo, channelName, claseVist
   const [jornadaAbierta, setJornadaAbierta] = useState(null);
   const [jornadaConsultaListo, setJornadaConsultaListo] = useState(false);
   const [tabColumnaDerecha, setTabColumnaDerecha] = useState('tiempo-real');
-  const [relojCocina, setRelojCocina] = useState(() => new Date());
+  const { tick: skewTick } = useRelojNegocio();
+  const [relojTick, setRelojTick] = useState(0);
+  const relojCocina = useMemo(() => ahoraNegocio(), [skewTick, relojTick]);
   const [cocinaConfigNegocioListo, setCocinaConfigNegocioListo] = useState(false);
   const pedidosRef = useRef([]);
   const idsComandasTiempoRealVistosRef = useRef(null);
@@ -706,7 +710,7 @@ export default function VistaCocinaBase({ cocina, titulo, channelName, claseVist
   const reasignarJornadasProgramadas = useCallback(async () => {
     if (!negocioId || !jornadaId) return;
 
-    const ahora = new Date();
+    const ahora = ahoraNegocio();
     const pendientes = pedidosProgramadosPendientesReasignacion(
       pedidosRef.current,
       jornadaId,
@@ -743,7 +747,7 @@ export default function VistaCocinaBase({ cocina, titulo, channelName, claseVist
     if (!negocioId) return undefined;
 
     const tick = () => {
-      setRelojCocina(new Date());
+      setRelojTick((n) => n + 1);
       void recargarJornadaAbierta();
       void reasignarJornadasProgramadasRef.current();
     };

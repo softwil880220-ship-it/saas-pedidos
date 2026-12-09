@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './VistaRecogerDomicilio.css';
 import './VistaMostrador.css';
 import { useAuth } from './AuthContext';
+import { ahoraNegocio } from './negocioTiempo';
 import BuscadorPedidosRecogerDomicilio from './BuscadorPedidosRecogerDomicilio.jsx';
 import ClienteBusquedaWhatsapp from './ClienteBusquedaWhatsapp';
 import ListaPedidosRecogerDomicilio from './ListaPedidosRecogerDomicilio.jsx';
@@ -358,13 +359,12 @@ export default function VistaRecogerDomicilio({
     };
 
     const optimisticId = crearIdOptimisticoPedidoRecogerDomicilio();
-    const ahora = new Date().toISOString();
     const payloadInsert = payloadConNegocio(payload, negocioId);
     const pedidoOptimista = {
       id: optimisticId,
       ...payloadInsert,
-      created_at: ahora,
-      updated_at: ahora,
+      created_at: ahoraNegocio().toISOString(),
+      updated_at: ahoraNegocio().toISOString(),
     };
 
     guardarPedidoPendienteSync({
@@ -607,7 +607,7 @@ export default function VistaRecogerDomicilio({
       supabase
         .from('pedidos')
         .update({
-          deleted_at: new Date().toISOString(),
+          deleted_at: ahoraNegocio().toISOString(),
           deleted_by: usuarioId ?? null,
           autorizado_por: autorizadoPor ?? null,
         })

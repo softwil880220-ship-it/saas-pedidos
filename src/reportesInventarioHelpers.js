@@ -4,6 +4,7 @@ import {
   textoCantidadInventario,
 } from './inventarioFormatoHelpers';
 import { esProductoPorPeso } from './productoUnidadVenta';
+import { ahoraNegocio } from './negocioTiempo';
 import { formatearClaveFecha } from './pedidosShared';
 import {
   consultarRegistrosReportePaginados,
@@ -29,7 +30,7 @@ export function fechasRangoDesdeJornadaAbierta(jornada) {
 
   return {
     fechaDesde: formatearClaveFecha(new Date(jornada.abierta_en)),
-    fechaHasta: formatearClaveFecha(new Date()),
+    fechaHasta: formatearClaveFecha(ahoraNegocio()),
   };
 }
 

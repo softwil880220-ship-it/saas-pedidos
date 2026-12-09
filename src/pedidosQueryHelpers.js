@@ -116,7 +116,7 @@ export function pedidoCoincideFiltroListaCaja(
     return false;
   }
 
-  return pedidoPerteneceJornada(pedido, jornada);
+  return pedidoPerteneceJornada(pedido, jornada, hoyClave);
 }
 
 export function filtrarPedidosListaCaja(pedidos, opciones) {
@@ -207,7 +207,11 @@ export function pedidoCoincideFiltroDashboard(
 
   if (
     jornadaId &&
-    pedidoPerteneceJornada(pedido, { id: jornadaId, abierta_en: jornadaAbiertaEn })
+    pedidoPerteneceJornada(
+      pedido,
+      { id: jornadaId, abierta_en: jornadaAbiertaEn },
+      filtroFechaClave
+    )
   ) {
     return true;
   }
@@ -237,7 +241,11 @@ export function pedidoCoincideFiltroDashboardOperativo(
 
   if (
     jornadaId &&
-    pedidoPerteneceJornada(pedido, { id: jornadaId, abierta_en: jornadaAbiertaEn })
+    pedidoPerteneceJornada(
+      pedido,
+      { id: jornadaId, abierta_en: jornadaAbiertaEn },
+      hoyClave
+    )
   ) {
     return true;
   }

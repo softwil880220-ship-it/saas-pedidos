@@ -1,4 +1,5 @@
 import { pedidoPerteneceJornada } from './jornadaHelpers';
+import { ahoraNegocio, reiniciarSkewParaTests } from './negocioTiempo';
 import {
   STATUS_PENDIENTE_REPARTIDOR,
   TIPOS_ENTREGA,
@@ -37,6 +38,19 @@ const pedidoBase = {
 };
 
 describe('recogerDomicilioHelpers', () => {
+  const instanteNegocioFijo = new Date('2026-08-23T15:00:00.000Z');
+
+  beforeEach(() => {
+    reiniciarSkewParaTests();
+    jest.useFakeTimers();
+    jest.setSystemTime(instanteNegocioFijo);
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+    reiniciarSkewParaTests();
+  });
+
   test('obtenerStatusGlobalTrasCocinas devuelve pendiente-repartidor para domicilio', () => {
     expect(obtenerStatusGlobalTrasCocinas(TIPOS_ENTREGA.DOMICILIO, 'whatsapp')).toBe(
       STATUS_PENDIENTE_REPARTIDOR
@@ -100,7 +114,7 @@ describe('recogerDomicilioHelpers', () => {
         status: 'enviado',
         repartidor_externo: true,
         repartidor_usuario_id: null,
-        repartidor_asignado_en: expect.any(String),
+        repartidor_asignado_en: ahoraNegocio().toISOString(),
       })
     );
   });
@@ -112,7 +126,7 @@ describe('recogerDomicilioHelpers', () => {
     expect(payload).toEqual(
       expect.objectContaining({
         status: 'entregado',
-        entregado_en: expect.any(String),
+        entregado_en: ahoraNegocio().toISOString(),
       })
     );
   });

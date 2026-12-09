@@ -3,6 +3,7 @@ import './App.css';
 import './VistaCocinaMostrador.css';
 import BotonCerrarSesion from './BotonCerrarSesion';
 import { useAuth } from './AuthContext';
+import { ahoraNegocio } from './negocioTiempo';
 import { cargarJornadaAbierta } from './jornadaHelpers';
 import { cargarTabRepartidor, persistirTabRepartidor } from './pedidoCarritoStorage';
 import { formatearMoneda, siguienteStatus } from './pedidosShared';
@@ -119,13 +120,16 @@ export default function VistaRepartidor() {
     const nuevoStatus = siguienteStatus(pedido.status, pedido.tipo_entrega);
     if (nuevoStatus === pedido.status) return;
 
-    const entregadoEn = new Date().toISOString();
+    const entregadoEn = ahoraNegocio().toISOString();
 
     setActualizandoId(pedido.id);
     const { error } = await queryConNegocio(
       supabase
         .from('pedidos')
-        .update({ status: nuevoStatus, entregado_en: entregadoEn })
+        .update({
+          status: nuevoStatus,
+          entregado_en: entregadoEn,
+        })
         .eq('id', pedido.id),
       negocioId
     );

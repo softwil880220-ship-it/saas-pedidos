@@ -1,5 +1,11 @@
-import { esPedidoWhatsapp } from './pedidosShared';
 import { normalizarMeridianoHoraEs } from './jornadaHelpers';
+import {
+  ahoraNegocio,
+  formatearHoraZonaNegocio,
+  programadoParaMeridaDesdeCaptura,
+} from './negocioTiempo';
+import { ZONA_NEGOCIO } from './zonaNegocio';
+import { esPedidoWhatsapp } from './pedidosShared';
 
 export const MINUTOS_ANTICIPACION_COCINA_DEFAULT = 30;
 export const INTERVALO_REASIGNACION_JORNADA_MS = 45000;
@@ -24,7 +30,7 @@ export function calcularUmbralTiempoReal(programadoPara, minutosAnticipacion) {
   return new Date(fechaProgramada.getTime() - minutos * 60 * 1000);
 }
 
-export function cruzoUmbralTiempoReal(pedido, minutosAnticipacion, ahora = new Date()) {
+export function cruzoUmbralTiempoReal(pedido, minutosAnticipacion, ahora = ahoraNegocio()) {
   if (!esPedidoProgramado(pedido)) return true;
 
   const umbral = calcularUmbralTiempoReal(pedido.programado_para, minutosAnticipacion);
@@ -37,7 +43,7 @@ export function pedidoProgramadoActivadoEnJornada(
   pedido,
   jornadaAbiertaId,
   minutosAnticipacion,
-  ahora = new Date()
+  ahora = ahoraNegocio()
 ) {
   if (!esPedidoProgramado(pedido)) return true;
   if (!cruzoUmbralTiempoReal(pedido, minutosAnticipacion, ahora)) return false;
@@ -49,7 +55,7 @@ export function pedidoWhatsappEnTabProgramadosCocina(
   pedido,
   jornadaAbiertaId,
   minutosAnticipacion,
-  ahora = new Date()
+  ahora = ahoraNegocio()
 ) {
   if (!esPedidoWhatsapp(pedido) || !esPedidoProgramado(pedido)) return false;
 
@@ -65,7 +71,7 @@ export function pedidoWhatsappEnTabTiempoRealCocina(
   pedido,
   jornadaAbiertaId,
   minutosAnticipacion,
-  ahora = new Date()
+  ahora = ahoraNegocio()
 ) {
   if (!esPedidoWhatsapp(pedido)) return false;
   if (!esPedidoProgramado(pedido)) return true;
@@ -82,7 +88,7 @@ export function necesitaReasignacionJornadaProgramado(
   pedido,
   jornadaAbiertaId,
   minutosAnticipacion,
-  ahora = new Date()
+  ahora = ahoraNegocio()
 ) {
   if (!esPedidoProgramado(pedido) || !jornadaAbiertaId) return false;
   if (!cruzoUmbralTiempoReal(pedido, minutosAnticipacion, ahora)) return false;
@@ -93,7 +99,7 @@ export function pedidosProgramadosPendientesReasignacion(
   pedidos,
   jornadaAbiertaId,
   minutosAnticipacion,
-  ahora = new Date()
+  ahora = ahoraNegocio()
 ) {
   return (pedidos || []).filter((pedido) =>
     necesitaReasignacionJornadaProgramado(
@@ -111,32 +117,35 @@ export function datetimeLocalDesdeIso(iso) {
   const fecha = new Date(iso);
   if (Number.isNaN(fecha.getTime())) return '';
 
-  const year = fecha.getFullYear();
-  const month = String(fecha.getMonth() + 1).padStart(2, '0');
-  const day = String(fecha.getDate()).padStart(2, '0');
-  const hours = String(fecha.getHours()).padStart(2, '0');
-  const minutes = String(fecha.getMinutes()).padStart(2, '0');
+  const partes = new Intl.DateTimeFormat('en-CA', {
+    timeZone: ZONA_NEGOCIO,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(fecha);
 
-  return `${year}-${month}-${day}T${hours}:${minutes}`;
+  const mapa = Object.fromEntries(
+    partes.filter((p) => p.type !== 'literal').map((p) => [p.type, p.value])
+  );
+
+  return `${mapa.year}-${mapa.month}-${mapa.day}T${mapa.hour}:${mapa.minute}`;
 }
 
+/** @deprecated usar programadoParaMeridaDesdeCaptura; se mantiene para tests legacy. */
 export function isoDesdeDatetimeLocal(valorLocal) {
-  const texto = String(valorLocal ?? '').trim();
-  if (!texto) return null;
-
-  const fecha = new Date(texto);
-  if (Number.isNaN(fecha.getTime())) return null;
-
-  return fecha.toISOString();
+  return programadoParaMeridaDesdeCaptura(valorLocal);
 }
 
 export function programadoParaDesdeForm(programarPedido, programadoParaLocal) {
   if (!programarPedido) return null;
-  return isoDesdeDatetimeLocal(programadoParaLocal);
+  return programadoParaMeridaDesdeCaptura(programadoParaLocal);
 }
 
-export function validarProgramadoParaFuturo(programadoParaLocal, ahora = new Date()) {
-  const iso = isoDesdeDatetimeLocal(programadoParaLocal);
+export function validarProgramadoParaFuturo(programadoParaLocal, ahora = ahoraNegocio()) {
+  const iso = programadoParaMeridaDesdeCaptura(programadoParaLocal);
   if (!iso) {
     return { valido: false, mensaje: 'Selecciona una fecha y hora válidas.' };
   }
@@ -156,11 +165,7 @@ export function formatearHoraProgramada(iso) {
   if (!iso) return '';
 
   return normalizarMeridianoHoraEs(
-    new Date(iso).toLocaleTimeString('es-MX', {
-      hour: 'numeric',
-      minute: '2-digit',
-      hour12: true,
-    })
+    formatearHoraZonaNegocio(iso, { hour: 'numeric' })
   );
 }
 
@@ -179,6 +184,7 @@ export function formatearProgramadoParaRepartidor(programadoPara) {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
+    timeZone: ZONA_NEGOCIO,
   });
   const hora = formatearHoraProgramada(programadoPara);
 

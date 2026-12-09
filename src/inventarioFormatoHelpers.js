@@ -1,4 +1,13 @@
+import { normalizarMeridianoHoraEs } from './jornadaHelpers';
+import { formatearFechaHoraCortaZonaNegocio } from './negocioTiempo';
+
 export const DECIMALES_INVENTARIO = 2;
+
+export function formatearMarcaTiempoInventarioNegocio(createdAt) {
+  if (!createdAt) return '—';
+
+  return normalizarMeridianoHoraEs(formatearFechaHoraCortaZonaNegocio(createdAt));
+}
 
 /** Pluralización explícita por unidad normalizada (minúsculas). Añadir unidades aquí. */
 export const MAPA_PLURAL_UNIDAD_MEDIDA = {
