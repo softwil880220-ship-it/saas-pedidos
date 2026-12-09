@@ -3,8 +3,10 @@ import './landingUrtech.css';
 
 export const LOGO_URTECH_SRC = `${process.env.PUBLIC_URL}/urtech-logo.svg`;
 
+const CONTACTO_TELEFONO_TEXTO = '56 5495 5861';
+const CONTACTO_TELEFONO_TEL = 'tel:+525654955861';
 const WHATSAPP_URL =
-  'https://wa.me/529995754905?text=Hola%2C%20quiero%20una%20demostraci%C3%B3n%20de%20Urtech';
+  'https://wa.me/525654955861?text=Hola%2C%20quiero%20una%20demostraci%C3%B3n%20de%20Urtech';
 
 function IconoChat() {
   return (
@@ -57,8 +59,8 @@ export function LandingContacto() {
         <p className="lp-texto-contacto">
           Te mostramos cómo funcionaría Urtech en tu negocio y los beneficios que obtendrías.
           Contáctanos al{' '}
-          <a href="tel:+529995754905" className="lp-enlace-telefono">
-            999 575 4905
+          <a href={CONTACTO_TELEFONO_TEL} className="lp-enlace-telefono">
+            {CONTACTO_TELEFONO_TEXTO}
           </a>
           .
         </p>
@@ -72,7 +74,7 @@ export function LandingContacto() {
             <IconoChat />
             Escribir por WhatsApp
           </a>
-          <a href="tel:+529995754905" className="lp-btn lp-btn-secundario">
+          <a href={CONTACTO_TELEFONO_TEL} className="lp-btn lp-btn-secundario">
             Llamar
           </a>
         </div>
