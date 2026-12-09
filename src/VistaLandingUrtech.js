@@ -33,7 +33,7 @@ export default function VistaLandingUrtech() {
               height={120}
             />
             <p className="lp-hero-panel-texto">
-              Tus operaciones se transforman en{' '}
+              Tus operaciones generan datos, nosotros los transformamos en{' '}
               <span className="lp-hero-panel-acento">información</span>.
             </p>
           </aside>
