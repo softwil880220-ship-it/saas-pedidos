@@ -13,6 +13,7 @@ import { AuthProvider, useAuth } from './AuthContext';
 import ProtectedRoute from './ProtectedRoute';
 import VistaLogin from './VistaLogin';
 import RutaInicio from './RutaInicio';
+import ScrollArribaRutasPublicas from './ScrollArribaRutasPublicas';
 import VistaLandingComida from './VistaLandingComida';
 import DashboardNav from './DashboardNav';
 import DashboardHeaderReservaMovil from './DashboardHeaderReservaMovil';
@@ -5707,6 +5708,7 @@ function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
+        <ScrollArribaRutasPublicas />
         <PersistirSeccionActiva />
         <RestaurarSeccionActiva />
         <Routes>
