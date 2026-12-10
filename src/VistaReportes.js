@@ -448,6 +448,7 @@ export default function VistaReportes() {
       if (!activo) return;
 
       if (errorConsulta) {
+        console.error('[Reportes > Ventas] listar pedidos', errorConsulta);
         setError('No se pudieron cargar los pedidos.');
         setPedidos([]);
       } else {
