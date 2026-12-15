@@ -1,4 +1,5 @@
 import { mensajeFalloCambioActivo, productoEstaActivo } from './productoActivo';
+import { productoVendibleAhora } from './productoDisponibilidad';
 
 describe('productoEstaActivo', () => {
   test('un producto activo sigue en venta', () => {
@@ -13,6 +14,17 @@ describe('productoEstaActivo', () => {
     expect(productoEstaActivo({ id: 1 })).toBe(true);
     expect(productoEstaActivo({ id: 1, activo: undefined })).toBe(true);
     expect(productoEstaActivo({ id: 1, activo: null })).toBe(true);
+  });
+});
+
+describe('productoVendibleAhora con activo', () => {
+  test('un producto inactivo no se vende aunque el horario aplique', () => {
+    expect(
+      productoVendibleAhora(
+        { activo: false, dias_disponibles: [1] },
+        { diaIso: 1, minutos: 600 }
+      )
+    ).toBe(false);
   });
 });
 

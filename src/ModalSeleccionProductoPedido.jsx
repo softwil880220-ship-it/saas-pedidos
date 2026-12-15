@@ -1,5 +1,10 @@
 import { useState } from 'react';
 import { calcularSubtotal } from './pedidoCarritoCalculos';
+import {
+  etiquetaNoDisponible,
+  productoVendibleAhora,
+} from './productoDisponibilidad';
+import { useInstanteVentaNegocio } from './useInstanteVentaNegocio';
 import { formatearMoneda } from './pedidosShared';
 import {
   cantidadInicialLinea,
@@ -35,6 +40,8 @@ export default function ModalSeleccionProductoPedido({
   const [lineaDraft, setLineaDraft] = useState(() =>
     crearLineaDraft(producto, variantesCtx)
   );
+  const [avisoDisponibilidad, setAvisoDisponibilidad] = useState(null);
+  const instanteVenta = useInstanteVentaNegocio();
 
   const esPorPeso = esProductoPorPeso(producto);
   const extras = redondearMoneda(calcularExtrasLinea(lineaDraft, variantesCtx));
@@ -45,6 +52,15 @@ export default function ModalSeleccionProductoPedido({
   const handleConfirmar = () => {
     if (confirmarDeshabilitado) return;
 
+    if (!productoVendibleAhora(producto, instanteVenta)) {
+      setAvisoDisponibilidad(
+        etiquetaNoDisponible(producto, instanteVenta) ||
+          'Producto no disponible en este momento.'
+      );
+      return;
+    }
+
+    setAvisoDisponibilidad(null);
     onConfirmar({
       productoId: lineaDraft.productoId,
       cantidad: esPorPeso
@@ -70,6 +86,11 @@ export default function ModalSeleccionProductoPedido({
           <h3 id="modal-seleccion-producto-titulo" className="modal-seleccion-producto-titulo">
             {producto.nombre}
           </h3>
+          {avisoDisponibilidad ? (
+            <p className="formulario-error-guardar" role="alert">
+              {avisoDisponibilidad}
+            </p>
+          ) : null}
           <p className="modal-seleccion-producto-precio">
             {formatearMoneda(producto.precio)}
             {etiquetaPrecioProducto(producto) === 'c/kg' ? ' /kg' : ''}

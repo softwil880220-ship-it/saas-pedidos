@@ -5,7 +5,12 @@ import {
 } from './categoriaFrecuenciaPedidos';
 import { formatearMoneda } from './pedidosShared';
 import { productoEstaActivo } from './productoActivo';
+import {
+  etiquetaNoDisponible,
+  productoVendibleAhora,
+} from './productoDisponibilidad';
 import { etiquetaPrecioProducto } from './productoUnidadVenta';
+import { useInstanteVentaNegocio } from './useInstanteVentaNegocio';
 
 function agruparProductosPorCategoria(productos, frecuenciaCategorias) {
   const map = new Map();
@@ -39,14 +44,34 @@ export default function SelectorProductosPedido({
 }) {
   const frecuencia = frecuenciaCategorias ?? new Map();
   const seleccionPorFrecuenciaAplicadaRef = useRef(false);
-  const productosParaAgregar = useMemo(
+  const instanteVenta = useInstanteVentaNegocio();
+
+  const productosVisibles = useMemo(
     () => (productos || []).filter(productoEstaActivo),
     [productos]
   );
 
+  const estadosProductos = useMemo(
+    () =>
+      productosVisibles.map((producto) => ({
+        producto,
+        vendible: productoVendibleAhora(producto, instanteVenta),
+        etiquetaBloqueo: etiquetaNoDisponible(producto, instanteVenta),
+      })),
+    [productosVisibles, instanteVenta]
+  );
+
   const categorias = useMemo(
-    () => agruparProductosPorCategoria(productosParaAgregar, frecuencia),
-    [productosParaAgregar, frecuencia]
+    () => agruparProductosPorCategoria(productosVisibles, frecuencia),
+    [productosVisibles, frecuencia]
+  );
+
+  const estadosPorId = useMemo(
+    () =>
+      Object.fromEntries(
+        estadosProductos.map((estado) => [String(estado.producto.id), estado])
+      ),
+    [estadosProductos]
   );
 
   useEffect(() => {
@@ -110,25 +135,46 @@ export default function SelectorProductosPedido({
           role="tabpanel"
           aria-label={`Productos de ${categoriaSeleccionada.nombre}`}
         >
-          {categoriaSeleccionada.productos.map((producto) => (
-            <div key={producto.id} className="selector-productos-item">
-              <div className="selector-productos-item-info">
-                <span className="selector-productos-item-nombre">{producto.nombre}</span>
-                <span className="selector-productos-item-precio">
-                  {formatearMoneda(producto.precio)}
-                  {etiquetaPrecioProducto(producto) === 'c/kg' ? ' /kg' : ''}
-                </span>
-              </div>
-              <button
-                type="button"
-                className="selector-productos-agregar-btn"
-                onClick={() => onAgregarProducto(producto.id)}
-                aria-label={`Agregar ${producto.nombre}`}
+          {categoriaSeleccionada.productos.map((producto) => {
+            const estado = estadosPorId[String(producto.id)];
+            const vendible = estado?.vendible !== false;
+            const etiquetaBloqueo = estado?.etiquetaBloqueo;
+
+            return (
+              <div
+                key={producto.id}
+                className={`selector-productos-item${
+                  vendible ? '' : ' selector-productos-item-no-disponible'
+                }`}
               >
-                +
-              </button>
-            </div>
-          ))}
+                <div className="selector-productos-item-info">
+                  <span className="selector-productos-item-nombre">{producto.nombre}</span>
+                  <span className="selector-productos-item-precio">
+                    {formatearMoneda(producto.precio)}
+                    {etiquetaPrecioProducto(producto) === 'c/kg' ? ' /kg' : ''}
+                  </span>
+                  {!vendible && etiquetaBloqueo ? (
+                    <span className="selector-productos-item-etiqueta-no-disponible" role="status">
+                      {etiquetaBloqueo}
+                    </span>
+                  ) : null}
+                </div>
+                <button
+                  type="button"
+                  className="selector-productos-agregar-btn"
+                  onClick={() => onAgregarProducto(producto.id)}
+                  disabled={!vendible}
+                  aria-label={
+                    vendible
+                      ? `Agregar ${producto.nombre}`
+                      : `${producto.nombre}: ${etiquetaBloqueo || 'No disponible'}`
+                  }
+                >
+                  +
+                </button>
+              </div>
+            );
+          })}
         </div>
       ) : null}
     </div>

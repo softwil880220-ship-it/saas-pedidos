@@ -751,7 +751,7 @@ export default function MesaCarritoPanel({
       return;
     }
 
-    carrito.agregarProductoAlPedido(productoId);
+    return carrito.agregarProductoAlPedido(productoId);
   };
 
   const agregarLineaConVariantesMesa = (lineaDraft) => {
@@ -760,7 +760,7 @@ export default function MesaCarritoPanel({
       return;
     }
 
-    carrito.agregarLineaConVariantes(lineaDraft);
+    return carrito.agregarLineaConVariantes(lineaDraft);
   };
 
   const rondasEnviadas = metadatosFolio.rondasEnviadas ?? 0;
