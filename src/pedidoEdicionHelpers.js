@@ -272,11 +272,15 @@ export function construirPayloadEdicionMostrador({
     pedidoEnriquecido
   );
 
+  const descuentoPromocion = Number(detallePedido?.descuento_promocion) || 0;
+
   return {
     cliente: formatearClienteMostrador(form.referencia),
     producto: resumen,
     lineas_detalle: pedidoEnriquecido.lineas_detalle,
     total: detallePedido.total,
+    descuento_promocion: descuentoPromocion > 0 ? descuentoPromocion : 0,
+    promociones_detalle: detallePedido?.promociones_detalle ?? null,
     referencia: form.referencia?.trim() || null,
     forma_pago: form.formaPago || 'efectivo',
     status,

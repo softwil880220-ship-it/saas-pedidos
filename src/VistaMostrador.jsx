@@ -28,6 +28,7 @@ import {
 } from './pedidosShared';
 import { ahoraNegocio } from './negocioTiempo';
 import { registrarPedidoMostrador } from './registrarPedidoMostrador';
+import { usePromocionesRealtime } from './usePedidosRealtime';
 
 const TABS_MOSTRADOR = [
   { value: 'nuevo', label: 'Nuevo pedido' },
@@ -90,12 +91,19 @@ export default function VistaMostrador({
   const mensajeExitoTimerRef = useRef(null);
   const snapshotEdicionRef = useRef(null);
 
+  const { promociones: promocionesNegocio } = usePromocionesRealtime({
+    channelName: 'mostrador-promociones',
+    negocioId,
+  });
+
   const carrito = useCarritoPedido({
     variantesCtx,
     productos,
     modoCaptura: 'mostrador',
     persistir: true,
     snapshotInicial: snapshotInicialRef.current,
+    promociones: promocionesNegocio,
+    habilitarPromociones: true,
   });
 
   useEffect(() => {
@@ -564,6 +572,7 @@ export default function VistaMostrador({
               productos={productos}
               variantesCtx={variantesCtx}
               totalPedido={carrito.totalPedido}
+              detallePromocion={carrito.detallePromocion}
               colapsablePorDefecto
               onAjustarCantidad={carrito.ajustarCantidadLinea}
               onActualizarCantidad={carrito.actualizarCantidadLinea}

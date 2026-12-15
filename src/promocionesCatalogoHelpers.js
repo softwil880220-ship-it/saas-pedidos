@@ -20,7 +20,7 @@ import { formatearMoneda } from './pedidosShared';
 
 /** Quitar cuando las promos apliquen en ventas (Fase 1c). */
 export const AVISO_PROMOCIONES_EN_PREPARACION =
-  'Función en preparación: por ahora puedes configurar promociones, pero todavía no se aplican en las ventas.';
+  'Por ahora las promociones solo se aplican en Mostrador.';
 
 function segmentosDiasConsecutivos(diasOrdenados) {
   if (diasOrdenados.length === 0) return [];

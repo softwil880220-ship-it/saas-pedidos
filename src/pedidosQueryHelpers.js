@@ -41,6 +41,9 @@ export function pedidoCanalHabilitado(pedido, modulosNegocio) {
   return canalModuloHabilitado(modo, modulosNegocio);
 }
 
+/** Incluir en todo select explícito de pedidos si la UI muestra totales/desglose con promos. */
+export const CAMPOS_PROMOCION_PEDIDO = ['descuento_promocion', 'promociones_detalle'];
+
 export const COLUMNAS_PEDIDOS_MOSTRADOR = [
   'id',
   'negocio_id',
@@ -49,6 +52,8 @@ export const COLUMNAS_PEDIDOS_MOSTRADOR = [
   'updated_at',
   'status',
   'total',
+  'descuento_promocion',
+  'promociones_detalle',
   'referencia',
   'producto',
   'lineas_detalle',

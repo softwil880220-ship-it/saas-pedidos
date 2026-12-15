@@ -146,4 +146,32 @@ describe('contarArticulosLineasDetalle', () => {
 
     expect(contarArticulosLineasDetalle(lineas, productos)).toBe(3);
   });
+
+  test('resta promoción guardada y alinea total con pedido.total', () => {
+    const pedido = {
+      total: 359,
+      descuento_promocion: 37,
+      promociones_detalle: {
+        descuentoTotal: 37,
+        detalle: [{ nombre: '4 Combinadas', descuento: 37 }],
+      },
+      lineas_detalle: [
+        {
+          productoId: '2',
+          nombre: 'Elote',
+          cantidad: 4,
+          precioBase: 99,
+          precioUnitario: 99,
+          subtotal: 396,
+          descripcion: 'Elote',
+        },
+      ],
+    };
+
+    const desglose = obtenerDesgloseLineasPedido(pedido, productos, variantesCtx);
+
+    expect(desglose.lineasPromocion).toHaveLength(1);
+    expect(desglose.lineasPromocion[0].descuento).toBe(37);
+    expect(desglose.total).toBe(359);
+  });
 });
