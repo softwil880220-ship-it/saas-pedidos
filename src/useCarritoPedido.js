@@ -20,6 +20,11 @@ import {
 } from './pedidoCarritoCalculos';
 import { productoEstaActivo } from './productoActivo';
 import {
+  etiquetaNoDisponible,
+  productoVendibleAhora,
+} from './productoDisponibilidad';
+import { useInstanteVentaNegocio } from './useInstanteVentaNegocio';
+import {
   cantidadInicialLinea,
   esProductoPorPeso,
   parseCantidadPieza,
@@ -232,8 +237,10 @@ export default function useCarritoPedido({
   const [form, setForm] = useState(estadoInicial.form);
   const [pagoRecibido, setPagoRecibido] = useState(estadoInicial.pagoRecibido);
   const [categoriaPedidoActiva, setCategoriaPedidoActiva] = useState(null);
+  const [avisoAgregarProducto, setAvisoAgregarProducto] = useState(null);
   const nextLineaId = useRef(estadoInicial.nextLineaId);
   const persistenciaPausadaRef = useRef(false);
+  const instanteVenta = useInstanteVentaNegocio();
 
   const modoStorage = modoCapturaAModoStorage(modoCaptura);
 
@@ -675,11 +682,31 @@ export default function useCarritoPedido({
     }));
   }, [variantesCtx]);
 
+  const rechazarAgregarProducto = useCallback((producto) => {
+    if (!producto) return false;
+
+    if (!productoEstaActivo(producto)) {
+      return true;
+    }
+
+    if (!productoVendibleAhora(producto, instanteVenta)) {
+      const etiqueta =
+        etiquetaNoDisponible(producto, instanteVenta) || 'Producto no disponible en este momento.';
+      setAvisoAgregarProducto(etiqueta);
+      return true;
+    }
+
+    setAvisoAgregarProducto(null);
+    return false;
+  }, [instanteVenta]);
+
   const agregarProductoAlPedido = useCallback(
     (productoId) => {
       const idStr = String(productoId);
       const producto = buscarProductoPorId(productos, productoId);
-      if (producto && !productoEstaActivo(producto)) return;
+      if (rechazarAgregarProducto(producto)) {
+        return false;
+      }
 
       setForm((prev) => ({
         ...prev,
@@ -695,15 +722,18 @@ export default function useCarritoPedido({
           ctxConsolidacion
         ),
       }));
+      return true;
     },
-    [ctxConsolidacion, variantesCtx, productos]
+    [ctxConsolidacion, variantesCtx, productos, rechazarAgregarProducto]
   );
 
   const agregarLineaConVariantes = useCallback(
     ({ productoId, cantidad, variantes }) => {
       const idStr = String(productoId);
       const producto = buscarProductoPorId(productos, productoId);
-      if (producto && !productoEstaActivo(producto)) return;
+      if (rechazarAgregarProducto(producto)) {
+        return false;
+      }
 
       const cantidadFinal =
         cantidad != null && String(cantidad).trim() !== ''
@@ -725,8 +755,9 @@ export default function useCarritoPedido({
           ctxConsolidacion
         ),
       }));
+      return true;
     },
-    [ctxConsolidacion, variantesCtx, productos]
+    [ctxConsolidacion, variantesCtx, productos, rechazarAgregarProducto]
   );
 
   const eliminarLinea = useCallback(
@@ -785,5 +816,7 @@ export default function useCarritoPedido({
     reanudarPersistencia,
     obtenerDetallePedido,
     obtenerResumenProductos,
+    avisoAgregarProducto,
+    limpiarAvisoAgregarProducto: () => setAvisoAgregarProducto(null),
   };
 }

@@ -92,6 +92,13 @@ import {
   tituloAutorizacionPinPedido,
 } from './pedidoEdicionHelpers';
 import SelectorProductosPedidoConModal from './SelectorProductosPedidoConModal.jsx';
+import SelectorDisponibilidadProducto from './SelectorDisponibilidadProducto.jsx';
+import { describirDisponibilidad } from './productoDisponibilidad';
+import {
+  crearDisponibilidadFormVacia,
+  disponibilidadFormDesdeProducto,
+  payloadDisponibilidadDesdeForm,
+} from './productoDisponibilidadCatalogo';
 import PedidoLineasCarrito from './PedidoLineasCarrito.jsx';
 import CajaPagoEfectivo from './CajaPagoEfectivo.jsx';
 import VistaMesas from './VistaMesas.jsx';
@@ -1094,10 +1101,12 @@ function Dashboard() {
     unidadVenta: 'pieza',
     variantesActivas: crearVariantesActivasFormVacias(categoriasVariantes),
     recetaInsumos: [],
+    ...crearDisponibilidadFormVacia(),
   });
   const [insumosActivosCatalogo, setInsumosActivosCatalogo] = useState([]);
   const [insumosRecetaReferenciados, setInsumosRecetaReferenciados] = useState([]);
   const [productoRecetaError, setProductoRecetaError] = useState(null);
+  const [productoDisponibilidadError, setProductoDisponibilidadError] = useState(null);
   const insumosDisponiblesReceta = useMemo(() => {
     const porId = new Map();
 
@@ -1797,6 +1806,7 @@ function Dashboard() {
     setCargandoEdicionProducto(false);
     setEditandoProductoId(null);
     setProductoRecetaError(null);
+    setProductoDisponibilidadError(null);
     setInsumosRecetaReferenciados([]);
     setProductoForm({
       nombre: '',
@@ -1806,6 +1816,7 @@ function Dashboard() {
       unidadVenta: 'pieza',
       variantesActivas: crearVariantesActivasFormVacias(categoriasVariantes),
       recetaInsumos: [],
+      ...crearDisponibilidadFormVacia(),
     });
   };
 
@@ -1910,6 +1921,7 @@ function Dashboard() {
         unidadVenta: normalizarUnidadVenta(producto.unidad_venta),
         variantesActivas: variantesActivasFormDesdeProducto(producto, variantesCtx),
         recetaInsumos,
+        ...disponibilidadFormDesdeProducto(producto),
       });
     } finally {
       if (requiereCargaReceta && edicionProductoEnCursoRef.current === productoId) {
@@ -2109,6 +2121,7 @@ function Dashboard() {
   const handleProductoSubmit = async (e) => {
     e.preventDefault();
     setProductoRecetaError(null);
+    setProductoDisponibilidadError(null);
     setGuardandoProducto(true);
 
     let recetaFilasValidas = [];
@@ -2123,6 +2136,13 @@ function Dashboard() {
       recetaFilasValidas = validacionReceta.filas;
     }
 
+    const disponibilidadPayload = payloadDisponibilidadDesdeForm(productoForm);
+    if (!disponibilidadPayload.ok) {
+      setProductoDisponibilidadError(disponibilidadPayload.mensaje);
+      setGuardandoProducto(false);
+      return;
+    }
+
     const payload = {
       nombre: productoForm.nombre.trim(),
       precio: parseFloat(productoForm.precio),
@@ -2130,6 +2150,7 @@ function Dashboard() {
       cocina: normalizarCocinaProducto(productoForm.cocina),
       unidad_venta: normalizarUnidadVenta(productoForm.unidadVenta),
       variantes_configuradas: true,
+      ...disponibilidadPayload.payload,
     };
 
     try {
@@ -4804,6 +4825,11 @@ function Dashboard() {
                   </div>
                 </div>
 
+                {carrito.avisoAgregarProducto ? (
+                  <p className="formulario-error-guardar" role="alert">
+                    {carrito.avisoAgregarProducto}
+                  </p>
+                ) : null}
                 {productos.length > 0 && (
                   <SelectorProductosPedidoConModal
                     productos={productosOrdenados}
@@ -5028,6 +5054,19 @@ function Dashboard() {
                             ))}
                           </select>
                         </div>
+                        <SelectorDisponibilidadProducto
+                          value={productoForm}
+                          disabled={cargandoEdicionProducto}
+                          onChange={(parcial) => {
+                            setProductoDisponibilidadError(null);
+                            setProductoForm((prev) => ({ ...prev, ...parcial }));
+                          }}
+                        />
+                        {productoDisponibilidadError ? (
+                          <p className="formulario-error-guardar" role="alert">
+                            {productoDisponibilidadError}
+                          </p>
+                        ) : null}
                         {asignacionVariantesProducto.categorias.length > 0 && (
                         <fieldset className="producto-variantes-activas">
                           <legend className="producto-variantes-activas-titulo">
@@ -5261,6 +5300,11 @@ function Dashboard() {
                                 }`}
                               >
                                 <h2 className="pedido-cliente">{producto.nombre}</h2>
+                                {describirDisponibilidad(producto) ? (
+                                  <p className="catalogo-producto-disponibilidad-badge">
+                                    {describirDisponibilidad(producto)}
+                                  </p>
+                                ) : null}
                                 {producto.categoria && (
                                   <p className="pedido-producto">{producto.categoria}</p>
                                 )}
