@@ -16,6 +16,7 @@ import {
   formatoResumenCategoria,
   parsearDetalleVariantes,
 } from './variantesDinamicas';
+import { normalizarCamposPromocionPedido } from './promocionesPedido';
 
 function extraerNombreBase(descripcion, nombreLinea) {
   const nombre = String(nombreLinea ?? '').trim();
@@ -332,8 +333,10 @@ function totalDesgloseConPromocion(pedido, totalLineas) {
 }
 
 export function obtenerDesgloseLineasPedido(pedido, productos, variantesCtx) {
-  if (pedido?.lineas_detalle?.length) {
-    const lineas = pedido.lineas_detalle.flatMap((linea) =>
+  const pedidoNormalizado = normalizarCamposPromocionPedido(pedido);
+
+  if (pedidoNormalizado?.lineas_detalle?.length) {
+    const lineas = pedidoNormalizado.lineas_detalle.flatMap((linea) =>
       expandirLineaDetalleRecibo(linea, variantesCtx)
     );
 
@@ -342,17 +345,20 @@ export function obtenerDesgloseLineasPedido(pedido, productos, variantesCtx) {
     );
 
   const total = totalDesgloseConPromocion(
-      pedido,
-      totalLineas || redondearMoneda(Number(pedido.total) || 0)
+      pedidoNormalizado,
+      totalLineas || redondearMoneda(Number(pedidoNormalizado.total) || 0)
     );
 
-    const lineasPromocion = lineasPromocionDesdePedido(pedido);
+    const lineasPromocion = lineasPromocionDesdePedido(pedidoNormalizado);
 
     return { lineas, lineasPromocion, total };
   }
 
-  const total = totalDesgloseConPromocion(pedido, redondearMoneda(Number(pedido?.total) || 0));
-  const lineasPromocion = lineasPromocionDesdePedido(pedido);
+  const total = totalDesgloseConPromocion(
+    pedidoNormalizado,
+    redondearMoneda(Number(pedidoNormalizado?.total) || 0)
+  );
+  const lineasPromocion = lineasPromocionDesdePedido(pedidoNormalizado);
   const producto = pedido?.producto?.trim();
 
   if (!producto) {

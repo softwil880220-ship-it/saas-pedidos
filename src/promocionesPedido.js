@@ -105,3 +105,61 @@ export function aplicarPromocionesADetallePedido({
     return sinPromo;
   }
 }
+
+/** Tras un select parcial o merge realtime, asegura forma estable de campos de promo. */
+export function normalizarCamposPromocionPedido(pedido) {
+  if (!pedido || typeof pedido !== 'object') {
+    return pedido;
+  }
+
+  const descuento = Number(pedido.descuento_promocion);
+  const descuentoPromocion = Number.isFinite(descuento) && descuento > 0 ? redondearMoneda(descuento) : 0;
+
+  let promocionesDetalle = pedido.promociones_detalle ?? null;
+  if (typeof promocionesDetalle === 'string') {
+    try {
+      promocionesDetalle = JSON.parse(promocionesDetalle);
+    } catch {
+      promocionesDetalle = null;
+    }
+  }
+
+  if (descuentoPromocion <= 0) {
+    return {
+      ...pedido,
+      descuento_promocion: 0,
+      promociones_detalle: null,
+    };
+  }
+
+  return {
+    ...pedido,
+    descuento_promocion: descuentoPromocion,
+    promociones_detalle: promocionesDetalle,
+  };
+}
+
+/** Simula fila devuelta por Supabase tras `select` con lista de columnas. */
+export function pedidoDesdeFilaConsulta(fila, columnasSelect) {
+  if (!fila || typeof fila !== 'object') {
+    return fila;
+  }
+
+  const campos = String(columnasSelect || '')
+    .split(',')
+    .map((campo) => campo.trim())
+    .filter(Boolean);
+
+  if (campos.length === 0 || campos.includes('*')) {
+    return normalizarCamposPromocionPedido(fila);
+  }
+
+  const recortado = {};
+  campos.forEach((campo) => {
+    if (Object.prototype.hasOwnProperty.call(fila, campo)) {
+      recortado[campo] = fila[campo];
+    }
+  });
+
+  return normalizarCamposPromocionPedido(recortado);
+}
