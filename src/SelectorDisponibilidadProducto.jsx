@@ -103,7 +103,9 @@ export default function SelectorDisponibilidadProducto({ value, onChange, disabl
       ) : null}
 
       <p className="producto-disponibilidad-ayuda">
-        Si Hasta es menor que Desde, el horario cruza la medianoche (zona de negocio).
+        Ejemplos: de 07:00 a 11:00 vende solo en la mañana. De 18:00 a 02:00 vende de 6 pm a 2 am,
+        ya en la madrugada del día siguiente. Los días marcados son los días en que empieza el
+        horario.
       </p>
     </fieldset>
   );

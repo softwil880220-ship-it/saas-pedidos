@@ -5073,8 +5073,8 @@ function Dashboard() {
                             Variantes disponibles para este producto
                           </legend>
                           <p className="producto-variantes-activas-descripcion">
-                            Activa cada categoría y elige los items específicos que el
-                            cliente podrá seleccionar al armar el pedido en modo WhatsApp.
+                            Activa las categorías de variantes y elige qué opciones puede escoger el
+                            cliente.
                           </p>
                           <div className="producto-variantes-activas-categorias">
                             {asignacionVariantesProducto.categorias.map((categoria) => {
@@ -5302,7 +5302,7 @@ function Dashboard() {
                                 <h2 className="pedido-cliente">{producto.nombre}</h2>
                                 {describirDisponibilidad(producto) ? (
                                   <p className="catalogo-producto-disponibilidad-badge">
-                                    {describirDisponibilidad(producto)}
+                                    Solo {describirDisponibilidad(producto)}
                                   </p>
                                 ) : null}
                                 {producto.categoria && (
