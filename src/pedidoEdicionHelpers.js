@@ -23,6 +23,7 @@ import {
   esProductoPorPeso,
   parseGramosLinea,
 } from './productoUnidadVenta';
+import { camposPromocionPayloadDesdeDetalle } from './promocionesPedido';
 import {
   clonarVariantesLinea,
   combinarVariantesLinea,
@@ -272,15 +273,12 @@ export function construirPayloadEdicionMostrador({
     pedidoEnriquecido
   );
 
-  const descuentoPromocion = Number(detallePedido?.descuento_promocion) || 0;
-
   return {
     cliente: formatearClienteMostrador(form.referencia),
     producto: resumen,
     lineas_detalle: pedidoEnriquecido.lineas_detalle,
     total: detallePedido.total,
-    descuento_promocion: descuentoPromocion > 0 ? descuentoPromocion : 0,
-    promociones_detalle: detallePedido?.promociones_detalle ?? null,
+    ...camposPromocionPayloadDesdeDetalle(detallePedido),
     referencia: form.referencia?.trim() || null,
     forma_pago: form.formaPago || 'efectivo',
     status,
@@ -434,6 +432,7 @@ export function construirPayloadEdicionRecogerDomicilio({
     producto: resumen,
     lineas_detalle: Array.isArray(detallePedido.lineas) ? detallePedido.lineas : [],
     total: detallePedido.total,
+    ...camposPromocionPayloadDesdeDetalle(detallePedido),
     forma_pago: normalizarFormaPagoPayload(form.formaPago),
     cliente: form.cliente.trim(),
     referencia: null,
