@@ -638,3 +638,26 @@ export function useProductosRealtime(options = {}) {
 
   return { productos: items, setProductos: setItems, cargando, error };
 }
+
+function ordenarPromocionesCatalogo(a, b) {
+  const porNombre = (a?.nombre || '').localeCompare(b?.nombre || '', 'es', { sensitivity: 'base' });
+  if (porNombre !== 0) return porNombre;
+  return String(a?.id || '').localeCompare(String(b?.id || ''));
+}
+
+export function usePromocionesRealtime(options = {}) {
+  const { channelName = 'promociones', negocioId = null, comparar = null } = options;
+
+  const { items, setItems, cargando, error } = useSupabaseRealtime({
+    table: 'promociones',
+    channelName,
+    negocioId,
+    comparar,
+    ordenInicial: { column: 'created_at', ascending: false },
+    ordenarLista: comparar
+      ? (lista) => [...lista].sort(comparar)
+      : (lista) => [...lista].sort(ordenarPromocionesCatalogo),
+  });
+
+  return { promociones: items, setPromociones: setItems, cargando, error };
+}
