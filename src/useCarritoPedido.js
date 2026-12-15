@@ -14,7 +14,6 @@ import {
   buscarProductoPorId,
   calcularDetalleLineasPedido,
   calcularNextLineaIdDesdeLineas,
-  calcularTotalLineas,
   consolidarLineasPorProducto,
   normalizarFormLineasCarrito,
 } from './pedidoCarritoCalculos';
@@ -45,6 +44,8 @@ import {
   crearVariantesLineaVacias,
   formatearLineaResumen,
 } from './variantesDinamicas';
+import { canalPromocionDesdeModoCaptura } from './promocionesCanales';
+import { aplicarPromocionesADetallePedido } from './promocionesPedido';
 
 const FORMA_PAGO_DEFAULT_CAJA = 'efectivo';
 const STATUS_DEFAULT_WHATSAPP_FORM = 'en-cocina';
@@ -226,6 +227,8 @@ export default function useCarritoPedido({
   snapshotInicial,
   persistir = true,
   zonasActivas = [],
+  promociones = [],
+  habilitarPromociones = false,
 }) {
   const estadoInicial = resolverEstadoInicial(
     snapshotInicial,
@@ -278,10 +281,48 @@ export default function useCarritoPedido({
     [lineasPedidoConProducto, lineaFlete]
   );
 
-  const totalPedido = useMemo(
-    () => calcularTotalLineas(lineasPedidoVisibles, productos, variantesCtx),
+  const detallePedidoBruto = useMemo(
+    () => calcularDetalleLineasPedido(lineasPedidoVisibles, productos, variantesCtx),
     [lineasPedidoVisibles, productos, variantesCtx]
   );
+
+  const canalPromocion = useMemo(
+    () => (habilitarPromociones ? canalPromocionDesdeModoCaptura(modoCaptura) : null),
+    [habilitarPromociones, modoCaptura]
+  );
+
+  const resultadoPromociones = useMemo(() => {
+    if (!habilitarPromociones || !canalPromocion) {
+      return {
+        subtotalLista: detallePedidoBruto.total,
+        descuentoPromo: 0,
+        detallePromo: [],
+        total: detallePedidoBruto.total,
+        descuento_promocion: 0,
+        promociones_detalle: null,
+      };
+    }
+
+    return aplicarPromocionesADetallePedido({
+      detalleLineas: detallePedidoBruto.lineas,
+      promos: promociones,
+      instante: instanteVenta,
+      canal: canalPromocion,
+      productos,
+    });
+  }, [
+    habilitarPromociones,
+    canalPromocion,
+    detallePedidoBruto,
+    promociones,
+    instanteVenta,
+    productos,
+  ]);
+
+  const subtotalListaPedido = resultadoPromociones.subtotalLista;
+  const descuentoPromocion = resultadoPromociones.descuentoPromo;
+  const detallePromocion = resultadoPromociones.detallePromo;
+  const totalPedido = resultadoPromociones.total;
 
   const pagoEsEfectivo =
     (modoCaptura === 'presencial' || modoCaptura === 'mostrador') &&
@@ -773,10 +814,40 @@ export default function useCarritoPedido({
     [ctxConsolidacion]
   );
 
-  const obtenerDetallePedido = useCallback(
-    () => calcularDetalleLineasPedido(lineasPedidoVisibles, productos, variantesCtx),
-    [lineasPedidoVisibles, productos, variantesCtx]
-  );
+  const obtenerDetallePedido = useCallback(() => {
+    const bruto = calcularDetalleLineasPedido(lineasPedidoVisibles, productos, variantesCtx);
+
+    if (!habilitarPromociones || !canalPromocion) {
+      return {
+        ...bruto,
+        descuento_promocion: 0,
+        promociones_detalle: null,
+      };
+    }
+
+    const aplicado = aplicarPromocionesADetallePedido({
+      detalleLineas: bruto.lineas,
+      promos: promociones,
+      instante: instanteVenta,
+      canal: canalPromocion,
+      productos,
+    });
+
+    return {
+      lineas: aplicado.lineas,
+      total: aplicado.total,
+      descuento_promocion: aplicado.descuento_promocion,
+      promociones_detalle: aplicado.promociones_detalle,
+    };
+  }, [
+    lineasPedidoVisibles,
+    productos,
+    variantesCtx,
+    habilitarPromociones,
+    canalPromocion,
+    promociones,
+    instanteVenta,
+  ]);
 
   const obtenerResumenProductos = useCallback(
     () => resumenProductos(lineasPedidoConProducto, productos, variantesCtx),
@@ -791,7 +862,10 @@ export default function useCarritoPedido({
     lineasPedidoConProducto,
     lineasPedidoVisibles,
     lineaFlete,
+    subtotalListaPedido,
     totalPedido,
+    descuentoPromocion,
+    detallePromocion,
     pagoValido,
     cambio,
     pagoInsuficiente,

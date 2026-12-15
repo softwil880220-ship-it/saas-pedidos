@@ -297,26 +297,66 @@ export function contarArticulosLineasDetalle(lineasDetalle, productos) {
   }, 0);
 }
 
+export function lineasPromocionDesdePedido(pedido) {
+  const descuento = redondearMoneda(Number(pedido?.descuento_promocion) || 0);
+  if (descuento <= 0) {
+    return [];
+  }
+
+  const detalle = pedido?.promociones_detalle?.detalle;
+  if (Array.isArray(detalle) && detalle.length > 0) {
+    return detalle
+      .filter((item) => Number(item?.descuento) > 0)
+      .map((item) => ({
+        nombre: item.nombre || 'Promoción',
+        descuento: redondearMoneda(Number(item.descuento)),
+      }));
+  }
+
+  return [{ nombre: 'Promoción', descuento }];
+}
+
+function totalDesgloseConPromocion(pedido, totalLineas) {
+  const descuentoPromo = redondearMoneda(Number(pedido?.descuento_promocion) || 0);
+
+  if (descuentoPromo > 0) {
+    const totalGuardado = Number(pedido?.total);
+    if (Number.isFinite(totalGuardado)) {
+      return redondearMoneda(totalGuardado);
+    }
+
+    return redondearMoneda(Math.max(0, totalLineas - descuentoPromo));
+  }
+
+  return totalLineas;
+}
+
 export function obtenerDesgloseLineasPedido(pedido, productos, variantesCtx) {
   if (pedido?.lineas_detalle?.length) {
     const lineas = pedido.lineas_detalle.flatMap((linea) =>
       expandirLineaDetalleRecibo(linea, variantesCtx)
     );
 
-    const total = redondearMoneda(
-      lineas.reduce((suma, linea) => suma + (linea.precioLinea ?? 0), 0) ||
-        Number(pedido.total) ||
-        0
+    const totalLineas = redondearMoneda(
+      lineas.reduce((suma, linea) => suma + (linea.precioLinea ?? 0), 0)
     );
 
-    return { lineas, total };
+  const total = totalDesgloseConPromocion(
+      pedido,
+      totalLineas || redondearMoneda(Number(pedido.total) || 0)
+    );
+
+    const lineasPromocion = lineasPromocionDesdePedido(pedido);
+
+    return { lineas, lineasPromocion, total };
   }
 
-  const total = redondearMoneda(Number(pedido?.total) || 0);
+  const total = totalDesgloseConPromocion(pedido, redondearMoneda(Number(pedido?.total) || 0));
+  const lineasPromocion = lineasPromocionDesdePedido(pedido);
   const producto = pedido?.producto?.trim();
 
   if (!producto) {
-    return { lineas: [], total };
+    return { lineas: [], lineasPromocion, total };
   }
 
   if (productos?.length && variantesCtx) {
@@ -353,6 +393,7 @@ export function obtenerDesgloseLineasPedido(pedido, productos, variantesCtx) {
     if (lineasExpandidas.length > 0) {
       return {
         lineas: lineasExpandidas,
+        lineasPromocion,
         total,
       };
     }
@@ -366,6 +407,7 @@ export function obtenerDesgloseLineasPedido(pedido, productos, variantesCtx) {
         precioLinea: total > 0 ? total : null,
       },
     ],
+    lineasPromocion,
     total,
   };
 }

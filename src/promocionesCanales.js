@@ -8,3 +8,28 @@ export const ETIQUETAS_CANAL_PROMOCION = {
   recoger_domicilio: 'Recoger/Domicilio',
   mesas: 'Mesas',
 };
+
+/**
+ * Mapea pedidos.tipo (o equivalente) al canal guardado en promociones.canales.
+ * @returns {string | null} null = sin promociones (Caja / presencial).
+ */
+export function canalPromocionDesdeTipoPedido(tipo) {
+  if (tipo == null || tipo === '') return null;
+
+  const normalizado = String(tipo).trim().toLowerCase();
+
+  if (normalizado === 'mostrador') return 'mostrador';
+  if (normalizado === 'whatsapp') return 'recoger_domicilio';
+  if (normalizado === 'mesa' || normalizado === 'mesas') return 'mesas';
+  if (normalizado === 'presencial') return null;
+
+  return null;
+}
+
+/** Modo de captura del carrito → canal promo (misma semántica que tipo de pedido). */
+export function canalPromocionDesdeModoCaptura(modoCaptura) {
+  if (modoCaptura === 'mostrador') return canalPromocionDesdeTipoPedido('mostrador');
+  if (modoCaptura === 'whatsapp') return canalPromocionDesdeTipoPedido('whatsapp');
+  if (modoCaptura === 'mesa') return canalPromocionDesdeTipoPedido('mesa');
+  return canalPromocionDesdeTipoPedido('presencial');
+}

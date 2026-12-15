@@ -34,6 +34,7 @@ export default function PedidoLineasCarrito({
   productos,
   variantesCtx,
   totalPedido,
+  detallePromocion = null,
   colapsablePorDefecto = false,
   etiquetaResumenColapsado,
   etiquetaEncabezado = 'Productos del pedido',
@@ -228,10 +229,26 @@ export default function PedidoLineasCarrito({
 
       <div className="pedido-acciones">
         {ocultarPrecios ? null : (
-          <div className="pedido-total-pedido">
-            <span className="pedido-total-label">Total del pedido</span>
-            <span className="pedido-total-valor">{formatearMoneda(totalPedido)}</span>
-          </div>
+          <>
+            {Array.isArray(detallePromocion) &&
+              detallePromocion.map((promo) =>
+                promo?.descuento > 0 ? (
+                  <div
+                    key={`${promo.nombre}-${promo.descuento}`}
+                    className="pedido-promocion-resumen"
+                  >
+                    <span className="pedido-promocion-etiqueta">
+                      Promoción: {promo.nombre}
+                    </span>
+                    <span className="pedido-promocion-monto">−{formatearMoneda(promo.descuento)}</span>
+                  </div>
+                ) : null
+              )}
+            <div className="pedido-total-pedido">
+              <span className="pedido-total-label">Total del pedido</span>
+              <span className="pedido-total-valor">{formatearMoneda(totalPedido)}</span>
+            </div>
+          </>
         )}
         {children}
       </div>

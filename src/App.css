@@ -2184,6 +2184,26 @@
   cursor: not-allowed;
 }
 
+.pedido-promocion-resumen {
+  display: flex;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 0.5rem;
+  width: 100%;
+  margin-top: 0.35rem;
+  font-size: 0.95rem;
+  color: #166534;
+}
+
+.pedido-promocion-etiqueta {
+  text-align: right;
+}
+
+.pedido-promocion-monto {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 .pedido-total-pedido {
   display: flex;
   flex-direction: column;
