@@ -113,12 +113,13 @@ export function instanteDesdeNegocio(ahora = ahoraNegocio()) {
   return partesEnZonaNegocio(ahora) ?? { diaIso: 1, minutos: 0 };
 }
 
-function diasDisponiblesEfectivos(producto) {
-  const raw = producto?.dias_disponibles;
-  if (raw == null) return DIAS_ISO;
+export function diasSemanaEfectivos(raw, { valorPorDefecto = DIAS_ISO } = {}) {
+  if (raw == null) {
+    return [...valorPorDefecto];
+  }
 
   if (!Array.isArray(raw) || raw.length === 0) {
-    return DIAS_ISO;
+    return [...valorPorDefecto];
   }
 
   const normalizados = [...new Set(raw.map((dia) => Number(dia)).filter((dia) => DIAS_ISO.includes(dia)))].sort(
@@ -126,10 +127,57 @@ function diasDisponiblesEfectivos(producto) {
   );
 
   if (normalizados.length === 0) {
-    return DIAS_ISO;
+    return [...valorPorDefecto];
   }
 
   return normalizados;
+}
+
+function diasDisponiblesEfectivos(producto) {
+  return diasSemanaEfectivos(producto?.dias_disponibles);
+}
+
+function tieneRestriccionHorarioEnCampos(horaInicio, horaFin) {
+  if (horaInicio == null && horaFin == null) return false;
+  if (horaInicio == null || horaFin == null) return false;
+  return parseHoraAMinutos(horaInicio) != null && parseHoraAMinutos(horaFin) != null;
+}
+
+/**
+ * Día ISO y minutos en ventana de disponibilidad (misma semántica que productos).
+ * @param {{ dias?: number[] | null, horaInicio?: string | null, horaFin?: string | null }} reglas
+ */
+export function disponibilidadVentanaVigente(reglas, instante) {
+  const dias = diasSemanaEfectivos(reglas?.dias);
+  const diaIso = instante?.diaIso;
+  const minutos = instante?.minutos;
+
+  if (!DIAS_ISO.includes(diaIso) || !Number.isFinite(minutos)) {
+    return true;
+  }
+
+  const horaInicio = reglas?.horaInicio;
+  const horaFin = reglas?.horaFin;
+
+  if (!tieneRestriccionHorarioEnCampos(horaInicio, horaFin)) {
+    return dias.includes(diaIso);
+  }
+
+  const desdeMin = parseHoraAMinutos(horaInicio);
+  const hastaMin = parseHoraAMinutos(horaFin);
+  if (desdeMin == null || hastaMin == null) {
+    return dias.includes(diaIso);
+  }
+
+  if (desdeMin < hastaMin) {
+    return dias.includes(diaIso) && minutosEnRangoHorario(minutos, desdeMin, hastaMin);
+  }
+
+  const diaAnterior = diaIsoAnterior(diaIso);
+  const enTramoNocturnoDiaDueño = dias.includes(diaIso) && minutos >= desdeMin;
+  const enTramoMadrugadaDiaSiguiente = dias.includes(diaAnterior) && minutos < hastaMin;
+
+  return enTramoNocturnoDiaDueño || enTramoMadrugadaDiaSiguiente;
 }
 
 function tieneTodosLosDias(dias) {
@@ -145,11 +193,7 @@ function tieneRestriccionDias(producto) {
 }
 
 function tieneRestriccionHorario(producto) {
-  const desde = producto?.hora_desde;
-  const hasta = producto?.hora_hasta;
-  if (desde == null && hasta == null) return false;
-  if (desde == null || hasta == null) return false;
-  return parseHoraAMinutos(desde) != null && parseHoraAMinutos(hasta) != null;
+  return tieneRestriccionHorarioEnCampos(producto?.hora_desde, producto?.hora_hasta);
 }
 
 export function productoTieneRestriccionDisponibilidad(producto) {
@@ -168,34 +212,14 @@ function minutosEnRangoHorario(minutos, desdeMin, hastaMin) {
 }
 
 export function productoDisponible(producto, instante) {
-  const dias = diasDisponiblesEfectivos(producto);
-  const diaIso = instante?.diaIso;
-  const minutos = instante?.minutos;
-
-  if (!DIAS_ISO.includes(diaIso) || !Number.isFinite(minutos)) {
-    return true;
-  }
-
-  if (!tieneRestriccionHorario(producto)) {
-    return dias.includes(diaIso);
-  }
-
-  const desdeMin = parseHoraAMinutos(producto.hora_desde);
-  const hastaMin = parseHoraAMinutos(producto.hora_hasta);
-  if (desdeMin == null || hastaMin == null) {
-    return dias.includes(diaIso);
-  }
-
-  if (desdeMin < hastaMin) {
-    return dias.includes(diaIso) && minutosEnRangoHorario(minutos, desdeMin, hastaMin);
-  }
-
-  const diaAnterior = diaIsoAnterior(diaIso);
-  const enTramoNocturnoDiaDueño = dias.includes(diaIso) && minutos >= desdeMin;
-  const enTramoMadrugadaDiaSiguiente =
-    dias.includes(diaAnterior) && minutos < hastaMin;
-
-  return enTramoNocturnoDiaDueño || enTramoMadrugadaDiaSiguiente;
+  return disponibilidadVentanaVigente(
+    {
+      dias: producto?.dias_disponibles,
+      horaInicio: producto?.hora_desde,
+      horaFin: producto?.hora_hasta,
+    },
+    instante
+  );
 }
 
 export function productoVendibleAhora(producto, instante) {

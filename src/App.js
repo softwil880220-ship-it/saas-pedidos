@@ -93,6 +93,7 @@ import {
 } from './pedidoEdicionHelpers';
 import SelectorProductosPedidoConModal from './SelectorProductosPedidoConModal.jsx';
 import SelectorDisponibilidadProducto from './SelectorDisponibilidadProducto.jsx';
+import VistaPromocionesCatalogo from './VistaPromocionesCatalogo';
 import { describirDisponibilidad } from './productoDisponibilidad';
 import {
   crearDisponibilidadFormVacia,
@@ -218,6 +219,7 @@ function renderDesgloseVentasHeader(modos, totalesPorModo, className, visibles) 
 function crearCatalogoTabs(categorias) {
   const tabs = [
     { value: 'productos', label: 'Productos' },
+    { value: 'promociones', label: 'Promociones' },
     { value: TAB_CATEGORIAS_VARIANTES, label: 'Categorías' },
   ];
 
@@ -4964,6 +4966,10 @@ function Dashboard() {
                 </button>
               ))}
             </nav>
+
+            {catalogoTab === 'promociones' && (
+              <VistaPromocionesCatalogo negocioId={negocioId} productos={productos} />
+            )}
 
             {catalogoTab === 'productos' && (
               <>
