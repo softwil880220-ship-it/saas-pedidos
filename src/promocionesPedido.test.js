@@ -113,6 +113,35 @@ describe('aplicarPromocionesADetallePedido', () => {
     expect(resultado.total).toBe(359 + 50 + 200);
   });
 
+  test('canal recoger_domicilio: 4 piezas + flete, descuento solo en piezas', () => {
+    const promoRd = { ...PROMO_4X359, canales: ['recoger_domicilio'] };
+    const resultado = aplicarPromocionesADetallePedido({
+      detalleLineas: [lineaPiezas(4), { es_flete: true, subtotal: 50, monto: 50 }],
+      promos: [promoRd],
+      instante: INSTANTE_LUNES,
+      canal: 'recoger_domicilio',
+      productos,
+    });
+
+    expect(resultado.descuentoPromo).toBe(37);
+    expect(resultado.total).toBe(359 + 50);
+  });
+
+  test('canal recoger_domicilio: 5 piezas sin paquete completo extra', () => {
+    const promoRd = { ...PROMO_4X359, canales: ['recoger_domicilio'] };
+    const resultado = aplicarPromocionesADetallePedido({
+      detalleLineas: [lineaPiezas(5)],
+      promos: [promoRd],
+      instante: INSTANTE_LUNES,
+      canal: 'recoger_domicilio',
+      productos,
+    });
+
+    expect(resultado.subtotalLista).toBe(495);
+    expect(resultado.descuentoPromo).toBe(37);
+    expect(resultado.total).toBe(458);
+  });
+
   test('sin canal no aplica', () => {
     const resultado = aplicarPromocionesADetallePedido({
       detalleLineas: [lineaPiezas(4)],

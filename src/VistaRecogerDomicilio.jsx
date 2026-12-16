@@ -13,6 +13,8 @@ import PedidoLineasCarrito from './PedidoLineasCarrito.jsx';
 import SelectorProductosPedidoConModal from './SelectorProductosPedidoConModal.jsx';
 import useCarritoPedido from './useCarritoPedido';
 import useRepartidoresNegocio from './useRepartidoresNegocio';
+import { usePromocionesRealtime } from './usePedidosRealtime';
+import { camposPromocionPayloadDesdeDetalle } from './promocionesPedido';
 import { formatearZonaConTarifa, payloadDireccionDomicilioDesdeForm } from './clientesHelpers';
 import {
   cargarCarritoWhatsappDisponible,
@@ -122,6 +124,11 @@ export default function VistaRecogerDomicilio({
   const snapshotInicialRef = useRef(cargarCarritoWhatsappDisponible() ?? undefined);
   const resaltadoTimerRef = useRef(null);
 
+  const { promociones: promocionesNegocio } = usePromocionesRealtime({
+    channelName: 'recoger-domicilio-promociones',
+    negocioId,
+  });
+
   const carrito = useCarritoPedido({
     variantesCtx,
     productos,
@@ -129,6 +136,8 @@ export default function VistaRecogerDomicilio({
     persistir: true,
     snapshotInicial: snapshotInicialRef.current,
     zonasActivas,
+    habilitarPromociones: true,
+    promociones: promocionesNegocio,
   });
 
   const {
@@ -336,6 +345,8 @@ export default function VistaRecogerDomicilio({
       }
     }
 
+    // Vigencia de promociones: instante de captura (reloj del negocio en el carrito),
+    // no la fecha/hora programado_para del pedido.
     const detallePedido = carrito.obtenerDetallePedido();
     const resumen = carrito.obtenerResumenProductos();
     const direccionPayload = payloadDireccionDomicilioDesdeForm(form);
@@ -346,6 +357,7 @@ export default function VistaRecogerDomicilio({
       producto: resumen,
       lineas_detalle: Array.isArray(detallePedido.lineas) ? detallePedido.lineas : [],
       total: detallePedido.total,
+      ...camposPromocionPayloadDesdeDetalle(detallePedido),
       status: form.status,
       tipo: 'whatsapp',
       tipo_entrega: normalizarModoEntregaWhatsapp(form.tipoEntrega),
@@ -1035,6 +1047,7 @@ export default function VistaRecogerDomicilio({
               productos={productos}
               variantesCtx={variantesCtx}
               totalPedido={carrito.totalPedido}
+              detallePromocion={carrito.detallePromocion}
               colapsablePorDefecto
               onAjustarCantidad={carrito.ajustarCantidadLinea}
               onActualizarCantidad={carrito.actualizarCantidadLinea}

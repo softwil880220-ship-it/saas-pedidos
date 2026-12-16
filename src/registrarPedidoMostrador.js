@@ -6,6 +6,7 @@ import {
   determinarStatusInicialMostrador,
   enriquecerLineasDetalleCocina,
 } from './pedidosShared';
+import { camposPromocionPayloadDesdeDetalle } from './promocionesPedido';
 
 function formatearClienteMostrador(referencia) {
   const nombre = referencia?.trim();
@@ -29,17 +30,13 @@ export function construirPayloadPedidoMostrador({
   const pedidoEnriquecido = enriquecerLineasDetalleCocina(pedidoConDetalle, productos);
   const statusInicial = determinarStatusInicialMostrador(mostradorFlujoCocina, pedidoEnriquecido);
 
-  const descuentoPromocion = Number(detallePedido?.descuento_promocion) || 0;
-  const promocionesDetalle = detallePedido?.promociones_detalle ?? null;
-
   return {
     cliente: formatearClienteMostrador(form.referencia),
     telefono: null,
     producto: resumen,
     lineas_detalle: pedidoEnriquecido.lineas_detalle,
     total: detallePedido.total,
-    descuento_promocion: descuentoPromocion > 0 ? descuentoPromocion : 0,
-    promociones_detalle: promocionesDetalle,
+    ...camposPromocionPayloadDesdeDetalle(detallePedido),
     status: statusInicial.status,
     tipo: 'mostrador',
     tipo_entrega: TIPOS_ENTREGA.MOSTRADOR,

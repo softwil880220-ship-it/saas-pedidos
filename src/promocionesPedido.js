@@ -30,6 +30,19 @@ export function lineaDetalleCuentaPiezasPromocion(linea, productos) {
   return true;
 }
 
+/** Campos de insert/update en `pedidos` a partir del detalle del carrito. */
+export function camposPromocionPayloadDesdeDetalle(detallePedido) {
+  const descuentoPromocion = Number(detallePedido?.descuento_promocion) || 0;
+  if (descuentoPromocion <= 0) {
+    return { descuento_promocion: 0, promociones_detalle: null };
+  }
+
+  return {
+    descuento_promocion: redondearMoneda(descuentoPromocion),
+    promociones_detalle: detallePedido?.promociones_detalle ?? null,
+  };
+}
+
 export function construirPromocionesDetalleJson(descuentoPromo, detallePromo) {
   const descuento = redondearMoneda(Number(descuentoPromo) || 0);
   if (descuento <= 0) {

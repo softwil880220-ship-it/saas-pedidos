@@ -191,6 +191,13 @@ export default function TarjetaPedidoRecogerDomicilio({
         )}
       </div>
 
+      {(desglose.lineasPromocion || []).map((promo, index) => (
+        <div key={`promo-${index}`} className="mostrador-recibo-linea mostrador-recibo-promocion">
+          <span className="mostrador-recibo-nombre">Promoción: {promo.nombre}</span>
+          <span className="mostrador-recibo-precio">−{formatearMoneda(promo.descuento)}</span>
+        </div>
+      ))}
+
       <div className="mostrador-recibo-total">
         <span>Total</span>
         <span>{formatearMoneda(desglose.total)}</span>
