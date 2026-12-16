@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useId } from 'react';
 import { supabase } from './supabase';
 import {
   obtenerFolioIdDesdePayloadRealtime,
@@ -7,7 +7,14 @@ import {
 
 const REALTIME_EVENTOS = ['INSERT', 'UPDATE', 'DELETE'];
 
+/** Nombre de canal Supabase; cada instancia del hook debe usar un `instanciaId` distinto. */
+export function construirNombreCanalMesasFoliosRealtime(negocioId, instanciaId) {
+  return `mesas-folios-${negocioId}-${instanciaId}`;
+}
+
 export function useMesasFoliosRealtime({ negocioId, onCambio }) {
+  const canalInstanciaId = useId();
+
   useEffect(() => {
     if (!negocioId) return undefined;
 
@@ -20,7 +27,9 @@ export function useMesasFoliosRealtime({ negocioId, onCambio }) {
         channel = null;
       }
 
-      channel = supabase.channel(`mesas-folios-${negocioId}`);
+      channel = supabase.channel(
+        construirNombreCanalMesasFoliosRealtime(negocioId, canalInstanciaId)
+      );
 
       REALTIME_EVENTOS.forEach((event) => {
         channel.on(
@@ -67,7 +76,8 @@ export function useMesasFoliosRealtime({ negocioId, onCambio }) {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       if (channel) {
         supabase.removeChannel(channel);
+        channel = null;
       }
     };
-  }, [negocioId, onCambio]);
+  }, [negocioId, onCambio, canalInstanciaId]);
 }
