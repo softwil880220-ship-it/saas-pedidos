@@ -17,6 +17,12 @@ export const MOTIVO_CIERRE_FOLIO_MESA = {
   MODIFICADA_SIN_COBRAR: 'modificada',
 };
 
+export const COLUMNAS_MESAS_FOLIOS_COBRO_ARQUEO =
+  'forma_pago, total_cobrado, propina_monto_aplicado, descuento_monto_aplicado, descuento_promocion, promociones_detalle';
+
+export const COLUMNAS_MESAS_FOLIOS_CIERRE_SELECT =
+  'id, folio, negocio_id, numero_mesa, estado, creado_por, abierta_en, numero_ronda_siguiente, carrito_snapshot, descuento_promocion, promociones_detalle, subtotal, total_cobrado';
+
 const FORMA_PAGO_DEFAULT_CAJA = 'efectivo';
 const foliosCerradosPorCobro = new Set();
 const cacheFolios = new Map();
@@ -989,6 +995,8 @@ export async function cerrarFolioMesa(folioId, cobro = {}) {
     propina_monto_aplicado: cobro.propinaMontoAplicado ?? 0,
     total_cobrado: cobro.totalCobrado ?? 0,
     forma_pago: cobro.formaPago ?? null,
+    descuento_promocion: cobro.descuentoPromocion ?? 0,
+    promociones_detalle: cobro.promocionesDetalle ?? null,
   };
 
   const { data, error } = await queryConNegocio(
@@ -997,9 +1005,7 @@ export async function cerrarFolioMesa(folioId, cobro = {}) {
       .update(payload)
       .eq('id', folioId)
       .eq('estado', 'abierta')
-      .select(
-        'id, folio, negocio_id, numero_mesa, estado, creado_por, abierta_en, numero_ronda_siguiente, carrito_snapshot'
-      ),
+      .select(COLUMNAS_MESAS_FOLIOS_CIERRE_SELECT),
     negocioIdCache
   );
 

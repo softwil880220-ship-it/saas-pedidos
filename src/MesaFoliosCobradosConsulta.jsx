@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { TIPOS_AJUSTE_MONETARIO } from './mesaCobroCalculos';
+import { lineasPromocionDesdePedido } from './pedidoDesglose';
 import MesaRondaDesglose from './MesaRondaDesglose.jsx';
 import { supabase } from './supabase';
 import { queryConNegocio } from './tenantHelpers';
@@ -80,6 +81,7 @@ async function cargarRondasFolioMesa({ negocioId, numeroMesa, abiertaEn, cerrada
 function MesaFolioReciboResumen({ folio }) {
   const descuentoMonto = Number(folio.descuento_monto_aplicado) || 0;
   const propinaMonto = Number(folio.propina_monto_aplicado) || 0;
+  const lineasPromocion = lineasPromocionDesdePedido(folio);
 
   return (
     <section className="mesa-folio-cobrado-recibo" aria-label="Resumen de cobro">
@@ -87,6 +89,15 @@ function MesaFolioReciboResumen({ folio }) {
         <span>Subtotal</span>
         <span>{formatearMoneda(folio.subtotal)}</span>
       </div>
+      {lineasPromocion.map((promo, index) => (
+        <div
+          key={`promo-${index}`}
+          className="mesa-folio-cobrado-recibo-fila mesa-folio-cobrado-recibo-ajuste"
+        >
+          <span>Promoción: {promo.nombre}</span>
+          <span>−{formatearMoneda(promo.descuento)}</span>
+        </div>
+      ))}
       {descuentoMonto > 0 ? (
         <div className="mesa-folio-cobrado-recibo-fila mesa-folio-cobrado-recibo-ajuste">
           <span>{etiquetaDescuentoFolio(folio.descuento_tipo, folio.descuento_valor)}</span>
@@ -258,7 +269,7 @@ export default function MesaFoliosCobradosConsulta({ negocioId, productos, varia
           supabase
             .from('mesas_folios')
             .select(
-              'id, folio, numero_mesa, estado, abierta_en, cerrada_en, subtotal, descuento_tipo, descuento_valor, descuento_monto_aplicado, propina_tipo, propina_valor, propina_monto_aplicado, total_cobrado, forma_pago'
+              'id, folio, numero_mesa, estado, abierta_en, cerrada_en, subtotal, descuento_tipo, descuento_valor, descuento_monto_aplicado, descuento_promocion, promociones_detalle, propina_tipo, propina_valor, propina_monto_aplicado, total_cobrado, forma_pago'
             )
             .eq('estado', 'cerrada')
             .gte('cerrada_en', inicio.toISOString())

@@ -30,6 +30,11 @@ import {
   registrarSnapshotLocalActivo,
 } from './pedidoCarritoStorage';
 import { usePedidosFolioMesa } from './usePedidosFolioMesa';
+import {
+  calcularCobroMesaConPromocion,
+  puedeAplicarDescuentoMesaCobro,
+} from './mesaCobroCalculos';
+import { usePromocionesCobroMesa } from './usePromocionesCobroMesa';
 
 const MENSAJE_JORNADA_CERRADA_OPERAR_MESAS = 'Abre una jornada para operar mesas';
 const MENSAJE_JORNADA_CERRADA_COBRAR_MESA = 'Abre una jornada para cobrar mesas';
@@ -134,6 +139,15 @@ export default function MesaCarritoPanel({
     jornadaId: jornadaAbierta?.id ?? null,
     activo: Boolean(folioId) && Boolean(abiertaEnFolio) && !folioAjenoEnmascarado,
   });
+
+  const { promociones: promocionesCobroMesa, instanteVenta, calcularCobro } =
+    usePromocionesCobroMesa({
+      negocioId,
+      productosConsolidados: productosConsolidadosFolio,
+      productos,
+      activo: Boolean(folioId) && !folioAjenoEnmascarado,
+    });
+
   const tieneRondasVigentes = pedidosFolioMesa.length > 0;
   const creacionFolioEnCursoRef = useRef(false);
   const folioCreacionIniciadaRef = useRef(false);
@@ -775,7 +789,7 @@ export default function MesaCarritoPanel({
     !modalCobroAbierto &&
     !cargandoPedidosFolio;
 
-  const handleConfirmarCobro = async (datosCobro) => {
+  const handleConfirmarCobro = async (ajustesCobro) => {
     if (rol === 'mesero') {
       throw new Error('No tienes permiso para cobrar mesas.');
     }
@@ -787,7 +801,35 @@ export default function MesaCarritoPanel({
     actualizarModalCobroAbierto(false);
     setErrorCobroMesa(null);
 
-    await cerrarFolioMesa(folioId, datosCobro);
+    const cobroFinal = calcularCobroMesaConPromocion({
+      productosConsolidados: productosConsolidadosFolio,
+      productos,
+      promos: promocionesCobroMesa,
+      instante: instanteVenta,
+      puedeAplicarDescuento: puedeAplicarDescuentoMesaCobro(rol),
+      descuentoTipo: ajustesCobro.descuentoTipo,
+      descuentoValor: ajustesCobro.descuentoValor,
+      propinaPorcentajeSeleccionado: ajustesCobro.propinaPorcentajeSeleccionado,
+      propinaMontoExactoActivo: ajustesCobro.propinaMontoExactoActivo,
+      propinaMontoExacto: ajustesCobro.propinaMontoExacto,
+    });
+
+    await cerrarFolioMesa(folioId, {
+      subtotal: cobroFinal.subtotalBruto,
+      descuentoPromocion: cobroFinal.descuentoPromocion,
+      promocionesDetalle: cobroFinal.promociones_detalle,
+      descuentoTipo: ajustesCobro.descuentoTipo,
+      descuentoValor: ajustesCobro.descuentoValor,
+      descuentoMontoAplicado: cobroFinal.descuentoMontoAplicado,
+      descuentoRazon: ajustesCobro.descuentoRazon,
+      descuentoAutorizadoPor: ajustesCobro.descuentoAutorizadoPor,
+      propinaTipo: ajustesCobro.propinaTipo,
+      propinaValor: ajustesCobro.propinaValor,
+      propinaMontoAplicado: cobroFinal.propinaMontoAplicado,
+      totalCobrado: cobroFinal.totalCobrado,
+      formaPago: ajustesCobro.formaPago,
+      cerradoPor: ajustesCobro.cerradoPor,
+    });
 
     limpiarEstadoCobroMesa();
     setEstadoCobroPersistido(null);
@@ -954,6 +996,7 @@ export default function MesaCarritoPanel({
             rol={rol}
             productosConsolidados={productosConsolidadosFolio}
             subtotal={subtotalFolio}
+            calcularCobro={calcularCobro}
             cargandoPedidosFolio={cargandoPedidosFolio}
             estadoPersistido={estadoCobroPersistido}
             onPersistirEstado={handlePersistirEstadoCobro}

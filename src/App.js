@@ -81,6 +81,7 @@ import {
   guardarPedidoPendienteSync,
   obtenerPedidosPendientesSync,
 } from './pedidoPendingSyncStorage';
+import { COLUMNAS_MESAS_FOLIOS_COBRO_ARQUEO } from './mesasFoliosStorage';
 import ModalAutorizacionPin from './ModalAutorizacionPin';
 import {
   CAMPOS_AUDITORIA_EDICION_CAJA,
@@ -2971,8 +2972,7 @@ function Dashboard() {
     if (!negocioId || !jornadaId) return [];
 
     const { fin } = obtenerRangoFechaClave(hoyClave);
-    const camposFolio =
-      'forma_pago, total_cobrado, propina_monto_aplicado, descuento_monto_aplicado';
+    const camposFolio = COLUMNAS_MESAS_FOLIOS_COBRO_ARQUEO;
 
     const [jornadaResult, legacyResult] = await Promise.all([
       queryConNegocio(
