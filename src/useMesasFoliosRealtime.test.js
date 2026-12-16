@@ -1,3 +1,10 @@
+jest.mock('./supabase', () => ({
+  supabase: {
+    channel: jest.fn(),
+    removeChannel: jest.fn(),
+  },
+}));
+
 import { construirNombreCanalMesasFoliosRealtime } from './useMesasFoliosRealtime';
 
 describe('useMesasFoliosRealtime', () => {
