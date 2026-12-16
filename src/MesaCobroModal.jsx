@@ -1,9 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   TIPOS_AJUSTE_MONETARIO,
-  calcularMontoDescuentoMesa,
-  calcularMontoPropinaMesa,
-  calcularTotalCobroMesa,
   puedeAplicarDescuentoMesaCobro,
 } from './mesaCobroCalculos';
 import { formatearMoneda } from './pedidosShared';
@@ -53,6 +50,7 @@ export default function MesaCobroModal({
   rol,
   productosConsolidados,
   subtotal,
+  calcularCobro,
   cargandoPedidosFolio,
   estadoPersistido = null,
   onPersistirEstado,
@@ -276,45 +274,42 @@ export default function MesaCobroModal({
     pagoRecibido,
   ]);
 
-  const descuentoMontoAplicado = useMemo(
-    () =>
-      calcularMontoDescuentoMesa({
-        subtotal,
-        tipo: puedeAplicarDescuento ? descuentoTipo : null,
-        valor: descuentoValor,
-        puedeAplicarDescuento,
-      }),
-    [subtotal, descuentoTipo, descuentoValor, puedeAplicarDescuento]
-  );
+  const cobroCalculado = useMemo(() => {
+    if (!calcularCobro || subtotal <= 0) {
+      return {
+        subtotalBruto: subtotal,
+        descuentoPromocion: 0,
+        detallePromocion: [],
+        descuentoMontoAplicado: 0,
+        propinaMontoAplicado: 0,
+        totalCobrado: 0,
+      };
+    }
 
-  const propinaMontoAplicado = useMemo(
-    () =>
-      calcularMontoPropinaMesa({
-        subtotal,
-        tipo: propinaMontoExactoActivo
-          ? TIPOS_AJUSTE_MONETARIO.MONTO_FIJO
-          : TIPOS_AJUSTE_MONETARIO.PORCENTAJE,
-        valor: propinaPorcentajeSeleccionado,
-        montoExactoActivo: propinaMontoExactoActivo,
-        montoExacto: propinaMontoExacto,
-      }),
-    [
-      subtotal,
+    return calcularCobro({
+      puedeAplicarDescuento,
+      descuentoTipo,
+      descuentoValor,
+      propinaPorcentajeSeleccionado,
       propinaMontoExactoActivo,
       propinaMontoExacto,
-      propinaPorcentajeSeleccionado,
-    ]
-  );
+    });
+  }, [
+    calcularCobro,
+    subtotal,
+    puedeAplicarDescuento,
+    descuentoTipo,
+    descuentoValor,
+    propinaPorcentajeSeleccionado,
+    propinaMontoExactoActivo,
+    propinaMontoExacto,
+  ]);
 
-  const totalCobrado = useMemo(
-    () =>
-      calcularTotalCobroMesa({
-        subtotal,
-        descuentoMontoAplicado,
-        propinaMontoAplicado,
-      }),
-    [subtotal, descuentoMontoAplicado, propinaMontoAplicado]
-  );
+  const descuentoPromocion = cobroCalculado.descuentoPromocion || 0;
+  const detallePromocion = cobroCalculado.detallePromocion || [];
+  const descuentoMontoAplicado = cobroCalculado.descuentoMontoAplicado || 0;
+  const propinaMontoAplicado = cobroCalculado.propinaMontoAplicado || 0;
+  const totalCobrado = cobroCalculado.totalCobrado || 0;
 
   const propinaTipo =
     propinaMontoAplicado > 0
@@ -371,10 +366,8 @@ export default function MesaCobroModal({
 
     try {
       await onConfirmar({
-        subtotal,
         descuentoTipo: descuentoTipoFinal,
         descuentoValor: descuentoValorFinal,
-        descuentoMontoAplicado,
         descuentoRazon:
           puedeAplicarDescuento && descuentoMontoAplicado > 0
             ? descuentoRazon.trim() || null
@@ -383,8 +376,9 @@ export default function MesaCobroModal({
           puedeAplicarDescuento && descuentoMontoAplicado > 0 ? usuarioId : null,
         propinaTipo,
         propinaValor,
-        propinaMontoAplicado,
-        totalCobrado,
+        propinaPorcentajeSeleccionado,
+        propinaMontoExactoActivo,
+        propinaMontoExacto,
         formaPago,
         cerradoPor: usuarioId,
       });
@@ -628,6 +622,26 @@ export default function MesaCobroModal({
             <span>Subtotal</span>
             <span>{formatearMoneda(subtotal)}</span>
           </div>
+
+          {detallePromocion.map((promo) =>
+            promo?.descuento > 0 ? (
+              <div
+                key={`${promo.nombre}-${promo.descuento}`}
+                className="mesa-cobro-modal-recibo-fila mesa-cobro-modal-recibo-ajuste"
+              >
+                <span>Promoción: {promo.nombre}</span>
+                <span>−{formatearMoneda(promo.descuento)}</span>
+              </div>
+            ) : null
+          )}
+
+          {descuentoPromocion > 0 &&
+          !detallePromocion.some((promo) => promo?.descuento > 0) ? (
+            <div className="mesa-cobro-modal-recibo-fila mesa-cobro-modal-recibo-ajuste">
+              <span>Promoción</span>
+              <span>−{formatearMoneda(descuentoPromocion)}</span>
+            </div>
+          ) : null}
 
           {descuentoMontoAplicado > 0 ? (
             <div className="mesa-cobro-modal-recibo-fila mesa-cobro-modal-recibo-ajuste">

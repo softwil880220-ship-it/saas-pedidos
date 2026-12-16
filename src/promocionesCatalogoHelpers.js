@@ -20,7 +20,7 @@ import { formatearMoneda } from './pedidosShared';
 
 /** Quitar cuando las promos apliquen en ventas (Fase 1c). */
 export const AVISO_PROMOCIONES_EN_PREPARACION =
-  'Por ahora las promociones se aplican en Mostrador y Recoger/Domicilio.';
+  'Por ahora las promociones se aplican en Mostrador, Recoger/Domicilio y Mesas.';
 
 function segmentosDiasConsecutivos(diasOrdenados) {
   if (diasOrdenados.length === 0) return [];

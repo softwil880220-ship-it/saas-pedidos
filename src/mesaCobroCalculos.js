@@ -1,4 +1,5 @@
-import { redondearMoneda } from './pedidoCarritoCalculos';
+import { buscarProductoPorId, redondearMoneda } from './pedidoCarritoCalculos';
+import { aplicarPromocionesADetallePedido } from './promocionesPedido';
 import {
   UNIDAD_VENTA_PESO,
   calcularSubtotalPorUnidadVenta,
@@ -8,6 +9,8 @@ import {
   parseCantidadPieza,
   parseGramosLinea,
 } from './productoUnidadVenta';
+
+const CANAL_PROMOCION_MESAS = 'mesas';
 
 export const TIPOS_AJUSTE_MONETARIO = {
   PORCENTAJE: 'porcentaje',
@@ -346,4 +349,120 @@ export function calcularTotalCobroMesa({ subtotal, descuentoMontoAplicado, propi
   return redondearMoneda(
     Math.max(0, subtotal - descuentoMontoAplicado + propinaMontoAplicado)
   );
+}
+
+function productoIdDesdeClaveGrupoMesa(clave) {
+  const partes = String(clave ?? '').split('|');
+  if (partes.length < 2) {
+    return '';
+  }
+
+  return partes[1];
+}
+
+/**
+ * Líneas planas para el motor de promos: precio base y subtotal base por grupo;
+ * los extras de variantes ya están en el subtotal bruto del folio pero no aquí.
+ */
+export function lineasMotorDesdeProductosConsolidadosMesa(productosConsolidados, productos) {
+  return (productosConsolidados || []).map((grupo) => {
+    const productoId = grupo.productoId ?? productoIdDesdeClaveGrupoMesa(grupo.clave);
+    const producto = buscarProductoPorId(productos || [], productoId);
+    const categoria = producto?.categoria ?? null;
+
+    return {
+      productoId,
+      nombre: grupo.nombre,
+      cantidad: grupo.cantidad,
+      unidad_venta: grupo.unidad_venta,
+      precioBase: grupo.precioUnitario,
+      precioUnitario: grupo.precioUnitario,
+      subtotal: redondearMoneda(Number(grupo.subtotalBase) || 0),
+      categoria,
+    };
+  });
+}
+
+export function lineasPromocionDesdeConsolidado({
+  productosConsolidados,
+  productos,
+  promos,
+  instante,
+}) {
+  const lineasMotor = lineasMotorDesdeProductosConsolidadosMesa(productosConsolidados, productos);
+  const aplicado = aplicarPromocionesADetallePedido({
+    detalleLineas: lineasMotor,
+    promos,
+    instante,
+    canal: CANAL_PROMOCION_MESAS,
+    productos,
+  });
+
+  return {
+    descuentoPromocion: aplicado.descuento_promocion,
+    detallePromocion: aplicado.detallePromo,
+    promociones_detalle: aplicado.promociones_detalle,
+  };
+}
+
+/**
+ * Orden: bruto consolidado → promo → neto → desc. manual y propina (ambos sobre neto) → total.
+ */
+export function calcularCobroMesaConPromocion({
+  productosConsolidados,
+  productos,
+  promos,
+  instante,
+  puedeAplicarDescuento = false,
+  descuentoTipo = null,
+  descuentoValor = null,
+  propinaPorcentajeSeleccionado = null,
+  propinaMontoExactoActivo = false,
+  propinaMontoExacto = '',
+}) {
+  const subtotalBruto = calcularSubtotalConsolidadoMesa(productosConsolidados);
+  const promo = lineasPromocionDesdeConsolidado({
+    productosConsolidados,
+    productos,
+    promos,
+    instante,
+  });
+
+  const descuentoPromocion = redondearMoneda(Number(promo.descuentoPromocion) || 0);
+  const subtotalNetoPromo = redondearMoneda(Math.max(0, subtotalBruto - descuentoPromocion));
+
+  const descuentoMontoAplicado = calcularMontoDescuentoMesa({
+    subtotal: subtotalNetoPromo,
+    tipo: puedeAplicarDescuento ? descuentoTipo : null,
+    valor: descuentoValor,
+    puedeAplicarDescuento,
+  });
+
+  const propinaMontoAplicado = calcularMontoPropinaMesa({
+    subtotal: subtotalNetoPromo,
+    tipo: propinaMontoExactoActivo
+      ? TIPOS_AJUSTE_MONETARIO.MONTO_FIJO
+      : TIPOS_AJUSTE_MONETARIO.PORCENTAJE,
+    valor: propinaPorcentajeSeleccionado,
+    montoExactoActivo: propinaMontoExactoActivo,
+    montoExacto: propinaMontoExacto,
+  });
+
+  const totalCobrado = calcularTotalCobroMesa({
+    subtotal: subtotalNetoPromo,
+    descuentoMontoAplicado,
+    propinaMontoAplicado,
+  });
+
+  return {
+    subtotalBruto,
+    subtotal: subtotalBruto,
+    descuentoPromocion,
+    detallePromocion: promo.detallePromocion,
+    promociones_detalle: promo.promociones_detalle,
+    subtotalNetoPromo,
+    descuentoMontoAplicado,
+    propinaMontoAplicado,
+    totalCobrado,
+  };
 }
