@@ -81,7 +81,13 @@ import {
   guardarPedidoPendienteSync,
   obtenerPedidosPendientesSync,
 } from './pedidoPendingSyncStorage';
+import {
+  calcularPromocionesDelDia,
+  totalCobradoInformativoJornada,
+  totalVentasNetasMesasFolios,
+} from './dashboardJornadaVentasHelpers';
 import { COLUMNAS_MESAS_FOLIOS_COBRO_ARQUEO } from './mesasFoliosStorage';
+import { useMesasFoliosRealtime } from './useMesasFoliosRealtime';
 import ModalAutorizacionPin from './ModalAutorizacionPin';
 import {
   CAMPOS_AUDITORIA_EDICION_CAJA,
@@ -2618,12 +2624,15 @@ function Dashboard() {
   const pedidosHoyRecogerDomicilio = pedidosHoyCanalesHabilitados.filter((pedido) =>
     esPedidoWhatsapp(pedido)
   );
-  const pedidosHoyMesas = pedidosHoyCanalesHabilitados.filter((pedido) => pedido.tipo === 'mesa');
-
   const totalVentasHoyCaja = totalVentasPedidos(pedidosHoyCaja);
   const totalVentasHoyMostrador = totalVentasPedidos(pedidosHoyMostrador);
   const totalVentasHoyRecogerDomicilio = totalVentasPedidos(pedidosHoyRecogerDomicilio);
-  const totalVentasHoyMesas = totalVentasPedidos(pedidosHoyMesas);
+  const foliosMesasParaArqueo = modulosNegocio.habilitar_mesas === true ? foliosMesasCerradosHoy : [];
+  const totalVentasHoyMesas = totalVentasNetasMesasFolios(foliosMesasParaArqueo);
+  const pedidosHoyMostradorYRecoger = useMemo(
+    () => [...pedidosHoyMostrador, ...pedidosHoyRecogerDomicilio],
+    [pedidosHoyMostrador, pedidosHoyRecogerDomicilio]
+  );
   const totalVentasHoyPorModo = useMemo(
     () => ({
       presencial: totalVentasHoyCaja,
@@ -2638,7 +2647,6 @@ function Dashboard() {
     totalVentasHoyMostrador +
     totalVentasHoyRecogerDomicilio +
     totalVentasHoyMesas;
-  const foliosMesasParaArqueo = modulosNegocio.habilitar_mesas === true ? foliosMesasCerradosHoy : [];
   const ventasPedidosPorFormaPago = useMemo(
     () => calcularVentasPorFormaPago(pedidosHoyCanalesHabilitados),
     [pedidosHoyCanalesHabilitados]
@@ -2658,6 +2666,18 @@ function Dashboard() {
   const descuentosDelDiaMesas = useMemo(
     () => sumarCampoFoliosMesas(foliosMesasParaArqueo, 'descuento_monto_aplicado'),
     [foliosMesasParaArqueo]
+  );
+  const promocionesDelDia = useMemo(
+    () =>
+      calcularPromocionesDelDia({
+        pedidosMostradorYRecoger: pedidosHoyMostradorYRecoger,
+        foliosMesas: foliosMesasParaArqueo,
+      }),
+    [pedidosHoyMostradorYRecoger, foliosMesasParaArqueo]
+  );
+  const totalCobradoInformativoDelDia = useMemo(
+    () => totalCobradoInformativoJornada(totalVentasHoyTotal, propinasDelDiaMesas),
+    [totalVentasHoyTotal, propinasDelDiaMesas]
   );
   const retirosDelDia = useMemo(
     () =>
@@ -3005,6 +3025,44 @@ function Dashboard() {
 
     return [...(jornadaResult.data || []), ...(legacyResult.data || [])];
   };
+
+  const recargarFoliosMesasCerradosJornada = useCallback(async () => {
+    if (!negocioId || !jornadaAbierta?.id || modulosNegocio.habilitar_mesas !== true) {
+      setFoliosMesasCerradosHoy([]);
+      return [];
+    }
+
+    try {
+      const folios = await cargarFoliosMesasCerradosDelDia(
+        jornadaAbierta.id,
+        jornadaAbierta.abierta_en
+      );
+      setFoliosMesasCerradosHoy(folios);
+      return folios;
+    } catch {
+      setFoliosMesasCerradosHoy([]);
+      return [];
+    }
+  }, [
+    negocioId,
+    jornadaAbierta?.id,
+    jornadaAbierta?.abierta_en,
+    hoyClave,
+    modulosNegocio.habilitar_mesas,
+  ]);
+
+  useEffect(() => {
+    void recargarFoliosMesasCerradosJornada();
+  }, [recargarFoliosMesasCerradosJornada]);
+
+  const manejarCambioFoliosMesasRealtime = useCallback(() => {
+    void recargarFoliosMesasCerradosJornada();
+  }, [recargarFoliosMesasCerradosJornada]);
+
+  useMesasFoliosRealtime({
+    negocioId: modulosNegocio.habilitar_mesas === true ? negocioId : null,
+    onCambio: manejarCambioFoliosMesasRealtime,
+  });
 
   const cargarArqueoDelDia = async () => {
     if (!negocioId) return null;
@@ -3509,7 +3567,7 @@ function Dashboard() {
       const [retirosResult, fondoResult, foliosMesasResult] = await Promise.allSettled([
         cargarRetirosJornadaAbierta(jornadaAbierta.id),
         cargarFondoFijoJornadaAbierta(jornadaAbierta.id),
-        cargarFoliosMesasCerradosDelDia(jornadaAbierta.id, jornadaAbierta.abierta_en),
+        recargarFoliosMesasCerradosJornada(),
       ]);
 
       if (retirosResult.status === 'fulfilled') {
@@ -3535,7 +3593,7 @@ function Dashboard() {
       }
 
       if (foliosMesasResult.status === 'fulfilled') {
-        setFoliosMesasCerradosHoy(foliosMesasResult.value);
+        setFoliosMesasCerradosHoy(foliosMesasResult.value || []);
       } else {
         setFoliosMesasCerradosHoy([]);
         errores.push(
@@ -3558,7 +3616,6 @@ function Dashboard() {
     setModalArqueoAbierto(false);
     setArqueoContado(crearArqueoContadoVacio());
     setArqueoContadoCampoEnfocado(null);
-    setFoliosMesasCerradosHoy([]);
     setErrorArqueo(null);
   };
 
@@ -4539,7 +4596,12 @@ function Dashboard() {
               Arqueo de caja
             </h2>
             <p className="arqueo-modal-descripcion">
-              Ventas totales de la jornada: {formatearMoneda(totalVentasHoyTotal)}
+              Ventas totales de la jornada (neto, sin propina):{' '}
+              {formatearMoneda(totalVentasHoyTotal)}
+            </p>
+            <p className="arqueo-modal-descripcion">
+              Total cobrado (venta neta + propinas):{' '}
+              {formatearMoneda(totalCobradoInformativoDelDia)}
             </p>
             <p className="arqueo-modal-descripcion">
               Fondo fijo del día: {formatearMoneda(fondoFijoDelDia)} | Retiros del día:{' '}
@@ -4549,6 +4611,11 @@ function Dashboard() {
               Propinas del día: {formatearMoneda(propinasDelDiaMesas)} | Descuentos del día:{' '}
               {formatearMoneda(descuentosDelDiaMesas)}
             </p>
+            {promocionesDelDia > 0 ? (
+              <p className="arqueo-modal-descripcion">
+                Promociones del día: {formatearMoneda(promocionesDelDia)}
+              </p>
+            ) : null}
             {cargandoArqueoDatos ? (
               <p className="arqueo-modal-cargando">Calculando datos del día...</p>
             ) : (
