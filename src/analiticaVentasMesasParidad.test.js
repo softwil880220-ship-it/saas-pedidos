@@ -1,3 +1,9 @@
+jest.mock('jspdf', () => ({
+  jsPDF: jest.fn(),
+}));
+
+jest.mock('jspdf-autotable', () => jest.fn());
+
 import { ventaNetaFolioMesa } from './dashboardJornadaVentasHelpers';
 import { fechaNegocioFolioReporte } from './reportesVentasMesasHelpers';
 
