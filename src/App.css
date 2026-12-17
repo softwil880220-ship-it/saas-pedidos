@@ -4502,10 +4502,53 @@
 }
 
 .reportes-nota-mesas-neto,
-.reportes-resumen-promociones {
+.reportes-resumen-promociones,
+.reportes-bruto-etiqueta {
   margin: 0.5rem 0 0;
   font-size: 0.88rem;
   color: #64748b;
+}
+
+.reportes-conciliacion-bruto {
+  margin: 1.25rem 0 1.5rem;
+}
+
+.reportes-conciliacion-bruto-titulo {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+  color: #14532d;
+}
+
+.reportes-conciliacion-bruto-lista {
+  margin: 0;
+  max-width: 22rem;
+}
+
+.reportes-conciliacion-bruto-fila {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.35rem 0;
+  font-size: 0.92rem;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.reportes-conciliacion-bruto-fila dt {
+  margin: 0;
+  font-weight: 500;
+  color: #334155;
+}
+
+.reportes-conciliacion-bruto-fila dd {
+  margin: 0;
+  font-weight: 600;
+  color: #14532d;
+}
+
+.reportes-conciliacion-bruto-total {
+  border-bottom: none;
+  padding-top: 0.5rem;
+  font-size: 1rem;
 }
 
 .reportes-seccion-nav {

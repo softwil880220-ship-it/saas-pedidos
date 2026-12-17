@@ -1395,6 +1395,9 @@ export function exportarReportePdf({
   productos,
   pedidos,
   jornadasPorId = {},
+  habilitarMesas = true,
+  conciliacionBruto = null,
+  notaMesasNeto = '',
 }) {
   const doc = new jsPDF();
   const tituloPeriodo = etiquetaPeriodoReporte(configPeriodo);
@@ -1411,7 +1414,35 @@ export function exportarReportePdf({
   doc.text(`Total de pedidos: ${resumen.totalPedidos}`, 14, 40);
   doc.text(`Monto acumulado: ${formatearMoneda(resumen.montoAcumulado)}`, 14, 46);
 
-  let startYSeccion = 52;
+  let yEncabezado = 52;
+  const muestraNotaMesas =
+    habilitarMesas === true &&
+    (filtroVenta === 'todos' || filtroVenta === 'mesas') &&
+    notaMesasNeto;
+
+  if (muestraNotaMesas) {
+    doc.setFontSize(8);
+    doc.text(notaMesasNeto, 14, yEncabezado, { maxWidth: 180 });
+    yEncabezado += 6;
+  }
+
+  const promosPdf =
+    conciliacionBruto?.promociones > 0
+      ? conciliacionBruto.promociones
+      : Number(resumen.promocionesDelPeriodo) || 0;
+  if (promosPdf > 0) {
+    doc.setFontSize(10);
+    doc.text(`Promociones: −${formatearMoneda(promosPdf)}`, 14, yEncabezado);
+    yEncabezado += 6;
+  }
+
+  const manualesPdf = Number(conciliacionBruto?.descuentosManuales) || 0;
+  if (manualesPdf > 0) {
+    doc.text(`Descuentos manuales: −${formatearMoneda(manualesPdf)}`, 14, yEncabezado);
+    yEncabezado += 6;
+  }
+
+  let startYSeccion = yEncabezado + 2;
 
   doc.setFontSize(11);
   doc.setTextColor(20, 83, 45);
