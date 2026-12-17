@@ -46,6 +46,8 @@ import {
   resolverJornadaActualParaReporte,
   normalizarRetirosDetalleArqueo,
   sumaRetirosDetalleArqueo,
+  formatearLineaEncabezadoReporteVentasPdf,
+  lineasEncabezadoAjustesReporteVentasPdf,
 } from './reportesHelpers';
 
 const pedidoDomicilioEntregado = {
@@ -865,6 +867,28 @@ describe('formatearProductosReporte', () => {
         ],
       })
     ).toBe('Taco x3 — $25.00 c/u');
+  });
+});
+
+describe('encabezado PDF reporte ventas (1c-4e)', () => {
+  test('líneas de ajustes sin comillas ni guión Unicode; formato como Monto acumulado', () => {
+    const lineas = lineasEncabezadoAjustesReporteVentasPdf({
+      promociones: 200,
+      descuentosManuales: 25,
+    });
+
+    expect(lineas).toEqual(['Promociones: $200.00', 'Descuentos manuales: $25.00']);
+
+    lineas.forEach((linea) => {
+      expect(linea).not.toMatch(/["\u2212\u2013\u2014]/);
+      expect(linea).toMatch(/^[^:]+:\s\$\d[\d,]*\.\d{2}$/);
+    });
+  });
+
+  test('formatearLineaEncabezadoReporteVentasPdf', () => {
+    expect(formatearLineaEncabezadoReporteVentasPdf('Promociones', 99.5)).toBe(
+      'Promociones: $99.50'
+    );
   });
 });
 

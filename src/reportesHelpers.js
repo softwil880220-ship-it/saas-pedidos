@@ -1387,6 +1387,29 @@ export function periodoMultiplesDias(configPeriodo) {
   return inicio.toDateString() !== fin.toDateString();
 }
 
+/** Línea de encabezado PDF (misma convención que Monto acumulado). Solo ASCII en el prefijo. */
+export function formatearLineaEncabezadoReporteVentasPdf(etiqueta, monto) {
+  return `${etiqueta}: ${formatearMoneda(monto)}`;
+}
+
+export function lineasEncabezadoAjustesReporteVentasPdf({
+  promociones = 0,
+  descuentosManuales = 0,
+} = {}) {
+  const lineas = [];
+  const promos = Number(promociones) || 0;
+  const manuales = Number(descuentosManuales) || 0;
+
+  if (promos > 0) {
+    lineas.push(formatearLineaEncabezadoReporteVentasPdf('Promociones', promos));
+  }
+  if (manuales > 0) {
+    lineas.push(formatearLineaEncabezadoReporteVentasPdf('Descuentos manuales', manuales));
+  }
+
+  return lineas;
+}
+
 export function exportarReportePdf({
   configPeriodo,
   filtroVenta,
@@ -1395,6 +1418,9 @@ export function exportarReportePdf({
   productos,
   pedidos,
   jornadasPorId = {},
+  habilitarMesas = true,
+  conciliacionBruto = null,
+  notaMesasNeto = '',
 }) {
   const doc = new jsPDF();
   const tituloPeriodo = etiquetaPeriodoReporte(configPeriodo);
@@ -1411,7 +1437,39 @@ export function exportarReportePdf({
   doc.text(`Total de pedidos: ${resumen.totalPedidos}`, 14, 40);
   doc.text(`Monto acumulado: ${formatearMoneda(resumen.montoAcumulado)}`, 14, 46);
 
-  let startYSeccion = 52;
+  const aplicarEstiloEncabezadoCuerpoReporteVentasPdf = () => {
+    doc.setFontSize(10);
+    doc.setTextColor(51, 65, 85);
+  };
+
+  let yEncabezado = 52;
+  const muestraNotaMesas =
+    habilitarMesas === true &&
+    (filtroVenta === 'todos' || filtroVenta === 'mesas') &&
+    notaMesasNeto;
+
+  if (muestraNotaMesas) {
+    aplicarEstiloEncabezadoCuerpoReporteVentasPdf();
+    doc.text(notaMesasNeto, 14, yEncabezado, { maxWidth: 180 });
+    yEncabezado += 6;
+  }
+
+  const promosPdf =
+    conciliacionBruto?.promociones > 0
+      ? conciliacionBruto.promociones
+      : Number(resumen.promocionesDelPeriodo) || 0;
+  const manualesPdf = Number(conciliacionBruto?.descuentosManuales) || 0;
+
+  lineasEncabezadoAjustesReporteVentasPdf({
+    promociones: promosPdf,
+    descuentosManuales: manualesPdf,
+  }).forEach((linea) => {
+    aplicarEstiloEncabezadoCuerpoReporteVentasPdf();
+    doc.text(linea, 14, yEncabezado);
+    yEncabezado += 6;
+  });
+
+  let startYSeccion = yEncabezado + 2;
 
   doc.setFontSize(11);
   doc.setTextColor(20, 83, 45);

@@ -192,6 +192,79 @@ export function calcularResumenVentasReporte({
 export const NOTA_MESAS_NETO_REPORTE =
   'Mesas: neto de promociones y descuentos, sin propina.';
 
+export const ETIQUETA_TOTAL_FACTURADO_BRUTO_REPORTE =
+  'Los importes por categoría y producto son bruto de línea (antes de promociones y descuentos manuales).';
+
+export function sumarTotalFacturadoBrutoCategorias(categorias = []) {
+  return redondearMoneda(
+    (categorias || []).reduce(
+      (suma, fila) => suma + (Number(fila?.totalFacturado) || 0),
+      0
+    )
+  );
+}
+
+export function sumarDescuentoManualFolios(folios = []) {
+  return redondearMoneda(
+    (folios || []).reduce(
+      (suma, folio) => suma + (Number(folio?.descuento_monto_aplicado) || 0),
+      0
+    )
+  );
+}
+
+function incluyeMesasEnConciliacionReporte(filtroVenta, habilitarMesas) {
+  return habilitarMesas === true && (filtroVenta === 'todos' || filtroVenta === 'mesas');
+}
+
+/**
+ * Conciliación bruto − promos − manuales = monto (RPC o fallback cliente).
+ */
+export function calcularConciliacionBrutoReporteVentas({
+  categorias = [],
+  totalBrutoLineas,
+  promociones,
+  descuentosManuales,
+  montoAcumulado,
+  filtroVenta,
+  foliosCerrados = [],
+  resumenPromocionesDelPeriodo = 0,
+  habilitarMesas = true,
+}) {
+  const brutoCategorias = sumarTotalFacturadoBrutoCategorias(categorias);
+  const bruto =
+    totalBrutoLineas != null && Number.isFinite(Number(totalBrutoLineas))
+      ? redondearMoneda(Number(totalBrutoLineas))
+      : brutoCategorias;
+
+  const promos =
+    promociones != null && Number.isFinite(Number(promociones))
+      ? redondearMoneda(Number(promociones))
+      : redondearMoneda(Number(resumenPromocionesDelPeriodo) || 0);
+
+  const manuales =
+    descuentosManuales != null && Number.isFinite(Number(descuentosManuales))
+      ? redondearMoneda(Number(descuentosManuales))
+      : incluyeMesasEnConciliacionReporte(filtroVenta, habilitarMesas)
+        ? sumarDescuentoManualFolios(foliosCerrados)
+        : 0;
+
+  const montoNetoConciliado = redondearMoneda(bruto - promos - manuales);
+  const montoResumen =
+    montoAcumulado != null && Number.isFinite(Number(montoAcumulado))
+      ? redondearMoneda(Number(montoAcumulado))
+      : montoNetoConciliado;
+
+  return {
+    totalBrutoLineas: bruto,
+    promociones: promos,
+    descuentosManuales: manuales,
+    montoNetoConciliado,
+    montoResumen,
+    cuadraConResumen: montoNetoConciliado === montoResumen,
+  };
+}
+
 export const COLUMNAS_FOLIOS_REPORTE_VENTAS =
   'id, folio, jornada_id, numero_mesa, estado, cerrada_en, abierta_en, forma_pago, total_cobrado, propina_monto_aplicado, descuento_monto_aplicado, descuento_promocion';
 

@@ -81,9 +81,11 @@ import {
   resolverJornadaActualParaReporte,
 } from './reportesHelpers';
 import {
+  calcularConciliacionBrutoReporteVentas,
   calcularResumenVentasReporte,
   consultarFoliosCerradosReporteVentanaJornada,
   construirListaVentasReporte,
+  ETIQUETA_TOTAL_FACTURADO_BRUTO_REPORTE,
   NOTA_MESAS_NETO_REPORTE,
 } from './reportesVentasMesasHelpers';
 import { formatearMoneda } from './pedidosShared';
@@ -213,6 +215,12 @@ const RESUMEN_VENTAS_RPC_VACIO = {
   montoAcumulado: 0,
 };
 
+const AJUSTES_BRUTO_REPORTE_RPC_VACIO = {
+  promociones: null,
+  descuentosManuales: null,
+  totalBrutoLineas: null,
+};
+
 function esErrorAccesoDenegadoReporteVentas(error) {
   if (!error) return false;
 
@@ -227,6 +235,7 @@ function normalizarReporteVentasRpc(data) {
   if (!data || typeof data !== 'object') {
     return {
       resumen: RESUMEN_VENTAS_RPC_VACIO,
+      ajustesBruto: AJUSTES_BRUTO_REPORTE_RPC_VACIO,
       categorias: [],
       productos: [],
     };
@@ -248,10 +257,24 @@ function normalizarReporteVentasRpc(data) {
       }))
     : [];
 
+  const tienePromociones = Object.prototype.hasOwnProperty.call(data, 'promociones');
+  const tieneDescuentosManuales = Object.prototype.hasOwnProperty.call(
+    data,
+    'descuentos_manuales'
+  );
+  const tieneTotalBruto = Object.prototype.hasOwnProperty.call(data, 'total_bruto_lineas');
+
   return {
     resumen: {
       totalPedidos: Number(data.total_pedidos) || 0,
       montoAcumulado: Number(data.monto_acumulado) || 0,
+    },
+    ajustesBruto: {
+      promociones: tienePromociones ? Number(data.promociones) || 0 : null,
+      descuentosManuales: tieneDescuentosManuales
+        ? Number(data.descuentos_manuales) || 0
+        : null,
+      totalBrutoLineas: tieneTotalBruto ? Number(data.total_bruto_lineas) || 0 : null,
     },
     categorias,
     productos,
@@ -281,6 +304,9 @@ export default function VistaReportes() {
   const [resumenVentasRpc, setResumenVentasRpc] = useState(RESUMEN_VENTAS_RPC_VACIO);
   const [reportePorCategoriaRpc, setReportePorCategoriaRpc] = useState([]);
   const [reportePorProductoRpc, setReportePorProductoRpc] = useState([]);
+  const [ajustesBrutoReporteRpc, setAjustesBrutoReporteRpc] = useState(
+    AJUSTES_BRUTO_REPORTE_RPC_VACIO
+  );
   const [cargandoResumenVentas, setCargandoResumenVentas] = useState(true);
   const [errorResumenVentas, setErrorResumenVentas] = useState(null);
   const [arqueos, setArqueos] = useState([]);
@@ -529,6 +555,7 @@ export default function VistaReportes() {
       setResumenVentasRpc(RESUMEN_VENTAS_RPC_VACIO);
       setReportePorCategoriaRpc([]);
       setReportePorProductoRpc([]);
+      setAjustesBrutoReporteRpc(AJUSTES_BRUTO_REPORTE_RPC_VACIO);
       setCargandoResumenVentas(false);
       setErrorResumenVentas(null);
       return undefined;
@@ -538,6 +565,7 @@ export default function VistaReportes() {
       setResumenVentasRpc(RESUMEN_VENTAS_RPC_VACIO);
       setReportePorCategoriaRpc([]);
       setReportePorProductoRpc([]);
+      setAjustesBrutoReporteRpc(AJUSTES_BRUTO_REPORTE_RPC_VACIO);
       setCargandoResumenVentas(false);
       setErrorResumenVentas(null);
       return undefined;
@@ -554,6 +582,7 @@ export default function VistaReportes() {
           setResumenVentasRpc(RESUMEN_VENTAS_RPC_VACIO);
           setReportePorCategoriaRpc([]);
           setReportePorProductoRpc([]);
+          setAjustesBrutoReporteRpc(AJUSTES_BRUTO_REPORTE_RPC_VACIO);
           setCargandoResumenVentas(false);
         }
         return;
@@ -581,11 +610,13 @@ export default function VistaReportes() {
         setResumenVentasRpc(RESUMEN_VENTAS_RPC_VACIO);
         setReportePorCategoriaRpc([]);
         setReportePorProductoRpc([]);
+        setAjustesBrutoReporteRpc(AJUSTES_BRUTO_REPORTE_RPC_VACIO);
       } else {
         const normalizado = normalizarReporteVentasRpc(data);
         setResumenVentasRpc(normalizado.resumen);
         setReportePorCategoriaRpc(normalizado.categorias);
         setReportePorProductoRpc(normalizado.productos);
+        setAjustesBrutoReporteRpc(normalizado.ajustesBruto);
       }
 
       setCargandoResumenVentas(false);
@@ -1171,6 +1202,30 @@ export default function VistaReportes() {
     [pedidos, foliosCerradosReporte, filtroVenta, habilitarMesasReporte]
   );
 
+  const conciliacionBrutoReporte = useMemo(
+    () =>
+      calcularConciliacionBrutoReporteVentas({
+        categorias: reportePorCategoriaRpc,
+        totalBrutoLineas: ajustesBrutoReporteRpc.totalBrutoLineas,
+        promociones: ajustesBrutoReporteRpc.promociones,
+        descuentosManuales: ajustesBrutoReporteRpc.descuentosManuales,
+        montoAcumulado: resumenVentas.montoAcumulado,
+        filtroVenta,
+        foliosCerrados: foliosCerradosReporte,
+        resumenPromocionesDelPeriodo: resumenVentas.promocionesDelPeriodo,
+        habilitarMesas: habilitarMesasReporte,
+      }),
+    [
+      reportePorCategoriaRpc,
+      ajustesBrutoReporteRpc,
+      resumenVentas.montoAcumulado,
+      resumenVentas.promocionesDelPeriodo,
+      filtroVenta,
+      foliosCerradosReporte,
+      habilitarMesasReporte,
+    ]
+  );
+
   const multiplesDias = periodoMultiplesDias(configPeriodo);
   const pedidosAgrupados = useMemo(
     () =>
@@ -1305,6 +1360,9 @@ export default function VistaReportes() {
       productos: reportePorProductoRpc,
       pedidos: pedidosFiltrados,
       jornadasPorId,
+      habilitarMesas: habilitarMesasReporte,
+      conciliacionBruto: conciliacionBrutoReporte,
+      notaMesasNeto: NOTA_MESAS_NETO_REPORTE,
     });
   };
 
@@ -1884,6 +1942,7 @@ export default function VistaReportes() {
               <h3 id="reportes-por-categoria-titulo" className="reportes-por-categoria-titulo">
                 Reporte por categoría
               </h3>
+              <p className="reportes-bruto-etiqueta">{ETIQUETA_TOTAL_FACTURADO_BRUTO_REPORTE}</p>
               {reportePorCategoriaRpc.length === 0 ? (
                 <p className="dashboard-vacio reportes-por-categoria-vacio">
                   No hay categorías para el período y tipo de venta seleccionados.
@@ -1922,6 +1981,7 @@ export default function VistaReportes() {
               <h3 id="reportes-por-producto-titulo" className="reportes-por-producto-titulo">
                 Reporte por producto
               </h3>
+              <p className="reportes-bruto-etiqueta">{ETIQUETA_TOTAL_FACTURADO_BRUTO_REPORTE}</p>
               {reportePorProductoRpc.length === 0 ? (
                 <p className="dashboard-vacio reportes-por-producto-vacio">
                   No hay productos para el período y tipo de venta seleccionados.
@@ -1947,6 +2007,42 @@ export default function VistaReportes() {
                   ))}
                 </div>
               )}
+            </section>
+          ) : null}
+
+          {!reporteDeshabilitado && !cargandoResumenVentas && !errorResumenVentas ? (
+            <section
+              className="reportes-conciliacion-bruto"
+              aria-labelledby="reportes-conciliacion-bruto-titulo"
+            >
+              <h3
+                id="reportes-conciliacion-bruto-titulo"
+                className="reportes-conciliacion-bruto-titulo"
+              >
+                Conciliación con monto acumulado
+              </h3>
+              <dl className="reportes-conciliacion-bruto-lista">
+                <div className="reportes-conciliacion-bruto-fila">
+                  <dt>Total facturado (bruto)</dt>
+                  <dd>{formatearMoneda(conciliacionBrutoReporte.totalBrutoLineas)}</dd>
+                </div>
+                {conciliacionBrutoReporte.promociones > 0 ? (
+                  <div className="reportes-conciliacion-bruto-fila reportes-conciliacion-bruto-resta">
+                    <dt>− Promociones</dt>
+                    <dd>−{formatearMoneda(conciliacionBrutoReporte.promociones)}</dd>
+                  </div>
+                ) : null}
+                {conciliacionBrutoReporte.descuentosManuales > 0 ? (
+                  <div className="reportes-conciliacion-bruto-fila reportes-conciliacion-bruto-resta">
+                    <dt>− Descuentos manuales</dt>
+                    <dd>−{formatearMoneda(conciliacionBrutoReporte.descuentosManuales)}</dd>
+                  </div>
+                ) : null}
+                <div className="reportes-conciliacion-bruto-fila reportes-conciliacion-bruto-total">
+                  <dt>= Monto</dt>
+                  <dd>{formatearMoneda(conciliacionBrutoReporte.montoResumen)}</dd>
+                </div>
+              </dl>
             </section>
           ) : null}
 

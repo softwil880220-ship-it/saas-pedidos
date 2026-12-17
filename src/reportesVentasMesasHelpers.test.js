@@ -5,9 +5,11 @@ jest.mock('jspdf', () => ({
 jest.mock('jspdf-autotable', () => jest.fn());
 
 import {
+  calcularConciliacionBrutoReporteVentas,
   calcularResumenVentasReporte,
   construirListaVentasReporte,
   filaListaVentaDesdeFolioMesa,
+  sumarDescuentoManualFolios,
 } from './reportesVentasMesasHelpers';
 
 const JORNADA = {
@@ -128,6 +130,57 @@ describe('calcularResumenVentasReporte — mesas por folio', () => {
     expect(resumen.montoMesas).toBe(0);
     expect(resumen.montoAcumulado).toBe(0);
     expect(resumen.promocionesDelPeriodo).toBe(0);
+  });
+});
+
+describe('calcularConciliacionBrutoReporteVentas', () => {
+  test('fallback cliente: bruto categorías − promo folio = monto resumen', () => {
+    const folio = folioCerrado();
+    const resumen = calcularResumenVentasReporte({
+      pedidos: [rondaMesa(396)],
+      foliosCerrados: [folio],
+      filtroVenta: 'mesas',
+      habilitarMesas: true,
+    });
+    const categorias = [{ nombre: 'Tortas', cantidadVendida: 10, totalFacturado: 396 }];
+
+    const conciliacion = calcularConciliacionBrutoReporteVentas({
+      categorias,
+      montoAcumulado: resumen.montoAcumulado,
+      filtroVenta: 'mesas',
+      foliosCerrados: [folio],
+      resumenPromocionesDelPeriodo: resumen.promocionesDelPeriodo,
+      habilitarMesas: true,
+    });
+
+    expect(conciliacion.totalBrutoLineas).toBe(396);
+    expect(conciliacion.promociones).toBe(37);
+    expect(conciliacion.montoNetoConciliado).toBe(359);
+    expect(conciliacion.cuadraConResumen).toBe(true);
+  });
+
+  test('usa campos RPC cuando vienen', () => {
+    const conciliacion = calcularConciliacionBrutoReporteVentas({
+      categorias: [{ totalFacturado: 100 }],
+      totalBrutoLineas: 1500,
+      promociones: 50,
+      descuentosManuales: 10,
+      montoAcumulado: 1440,
+      filtroVenta: 'todos',
+      foliosCerrados: [],
+      resumenPromocionesDelPeriodo: 99,
+      habilitarMesas: true,
+    });
+
+    expect(conciliacion.totalBrutoLineas).toBe(1500);
+    expect(conciliacion.promociones).toBe(50);
+    expect(conciliacion.descuentosManuales).toBe(10);
+    expect(conciliacion.montoNetoConciliado).toBe(1440);
+  });
+
+  test('descuentos manuales desde folios en fallback', () => {
+    const folio = folioCerrado({ descuento_monto_aplicado: 25 });
+    expect(sumarDescuentoManualFolios([folio])).toBe(25);
   });
 });
 
