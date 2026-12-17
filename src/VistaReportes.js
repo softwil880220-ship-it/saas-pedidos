@@ -80,6 +80,12 @@ import {
   rangoPersonalizadoActivo,
   resolverJornadaActualParaReporte,
 } from './reportesHelpers';
+import {
+  calcularResumenVentasReporte,
+  consultarFoliosCerradosReporteVentanaJornada,
+  construirListaVentasReporte,
+  NOTA_MESAS_NETO_REPORTE,
+} from './reportesVentasMesasHelpers';
 import { formatearMoneda } from './pedidosShared';
 import { concentradoCobrosPorFormaPago } from './repartidorHelpers';
 import useRepartidoresNegocio from './useRepartidoresNegocio';
@@ -253,7 +259,7 @@ function normalizarReporteVentasRpc(data) {
 }
 
 export default function VistaReportes() {
-  const { negocioId, rol } = useAuth();
+  const { negocioId, rol, modulosNegocio } = useAuth();
   const [tabReportes, setTabReportes] = useState(() => cargarTabReportes());
   const [periodo, setPeriodo] = useState(
     () => cargarFiltrosReportes(negocioId).periodo
@@ -268,7 +274,9 @@ export default function VistaReportes() {
     () => cargarFiltrosReportes(negocioId).filtroVenta
   );
   const [pedidos, setPedidos] = useState([]);
+  const [foliosCerradosReporte, setFoliosCerradosReporte] = useState([]);
   const [cargando, setCargando] = useState(true);
+  const [cargandoFoliosReporte, setCargandoFoliosReporte] = useState(false);
   const [error, setError] = useState(null);
   const [resumenVentasRpc, setResumenVentasRpc] = useState(RESUMEN_VENTAS_RPC_VACIO);
   const [reportePorCategoriaRpc, setReportePorCategoriaRpc] = useState([]);
@@ -420,6 +428,7 @@ export default function VistaReportes() {
       setCargando(false);
       setError(null);
       setPedidos([]);
+      setFoliosCerradosReporte([]);
       return undefined;
     }
 
@@ -464,6 +473,54 @@ export default function VistaReportes() {
       activo = false;
     };
   }, [configPeriodo, rangoInvalido, negocioId]);
+
+  useEffect(() => {
+    let activo = true;
+
+    if (!negocioId || rangoInvalido || modulosNegocio.habilitar_mesas !== true) {
+      setFoliosCerradosReporte([]);
+      setCargandoFoliosReporte(false);
+      return undefined;
+    }
+
+    const cargarFolios = async () => {
+      setCargandoFoliosReporte(true);
+
+      const rangoMerida = obtenerRangoFechasNegocioMerida(configPeriodo);
+      if (!rangoMerida) {
+        if (activo) {
+          setFoliosCerradosReporte([]);
+          setCargandoFoliosReporte(false);
+        }
+        return;
+      }
+
+      const { data, error: errorFolios } = await consultarFoliosCerradosReporteVentanaJornada({
+        supabase,
+        negocioId,
+        fechaDesde: rangoMerida.fechaDesde,
+        fechaHasta: rangoMerida.fechaHasta,
+        jornadasPorId,
+      });
+
+      if (!activo) return;
+
+      if (errorFolios) {
+        console.error('[Reportes > Ventas] folios cerrados', errorFolios);
+        setFoliosCerradosReporte([]);
+      } else {
+        setFoliosCerradosReporte(data || []);
+      }
+
+      setCargandoFoliosReporte(false);
+    };
+
+    void cargarFolios();
+
+    return () => {
+      activo = false;
+    };
+  }, [configPeriodo, rangoInvalido, negocioId, jornadasPorId, modulosNegocio.habilitar_mesas]);
 
   useEffect(() => {
     let activo = true;
@@ -1090,9 +1147,28 @@ export default function VistaReportes() {
     [nombresUsuariosInventarioReporte]
   );
 
+  const habilitarMesasReporte = modulosNegocio.habilitar_mesas === true;
+
+  const resumenVentas = useMemo(
+    () =>
+      calcularResumenVentasReporte({
+        pedidos,
+        foliosCerrados: foliosCerradosReporte,
+        filtroVenta,
+        habilitarMesas: habilitarMesasReporte,
+      }),
+    [pedidos, foliosCerradosReporte, filtroVenta, habilitarMesasReporte]
+  );
+
   const pedidosFiltrados = useMemo(
-    () => filtrarPedidosReporteVentasJornada(pedidos, filtroVenta),
-    [pedidos, filtroVenta]
+    () =>
+      construirListaVentasReporte({
+        pedidos,
+        foliosCerrados: foliosCerradosReporte,
+        filtroVenta,
+        habilitarMesas: habilitarMesasReporte,
+      }),
+    [pedidos, foliosCerradosReporte, filtroVenta, habilitarMesasReporte]
   );
 
   const multiplesDias = periodoMultiplesDias(configPeriodo);
@@ -1224,7 +1300,7 @@ export default function VistaReportes() {
     exportarReportePdf({
       configPeriodo,
       filtroVenta,
-      resumen: resumenVentasRpc,
+      resumen: resumenVentas,
       categorias: reportePorCategoriaRpc,
       productos: reportePorProductoRpc,
       pedidos: pedidosFiltrados,
@@ -1764,24 +1840,35 @@ export default function VistaReportes() {
             <article className="reportes-resumen-card">
               <span className="reportes-resumen-label">Total de pedidos</span>
               <span className="reportes-resumen-valor">
-                {cargandoResumenVentas
+                {cargando || cargandoFoliosReporte
                   ? 'Cargando...'
-                  : errorResumenVentas
+                  : error
                     ? '—'
-                    : resumenVentasRpc.totalPedidos}
+                    : resumenVentas.totalPedidos}
               </span>
             </article>
             <article className="reportes-resumen-card">
               <span className="reportes-resumen-label">Monto acumulado</span>
               <span className="reportes-resumen-valor reportes-resumen-valor-monto">
-                {cargandoResumenVentas
+                {cargando || cargandoFoliosReporte
                   ? 'Cargando...'
-                  : errorResumenVentas
+                  : error
                     ? '—'
-                    : formatearMoneda(resumenVentasRpc.montoAcumulado)}
+                    : formatearMoneda(resumenVentas.montoAcumulado)}
               </span>
             </article>
           </div>
+
+          {habilitarMesasReporte &&
+          (filtroVenta === 'todos' || filtroVenta === 'mesas') ? (
+            <p className="reportes-nota-mesas-neto">{NOTA_MESAS_NETO_REPORTE}</p>
+          ) : null}
+
+          {resumenVentas.promocionesDelPeriodo > 0 ? (
+            <p className="reportes-resumen-promociones">
+              Promociones: {formatearMoneda(resumenVentas.promocionesDelPeriodo)}
+            </p>
+          ) : null}
 
           {!reporteDeshabilitado && errorResumenVentas ? (
             <p className="dashboard-vacio reportes-error" role="alert">
@@ -1867,7 +1954,7 @@ export default function VistaReportes() {
             <p className="dashboard-vacio reportes-error">
               Corrige el rango de fechas para ver el reporte.
             </p>
-          ) : cargando ? (
+          ) : cargando || cargandoFoliosReporte ? (
             <p className="dashboard-vacio">Cargando pedidos...</p>
           ) : error ? (
             <p className="dashboard-vacio reportes-error">{error}</p>

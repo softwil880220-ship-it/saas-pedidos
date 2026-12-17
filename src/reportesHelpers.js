@@ -776,8 +776,8 @@ export function etiquetaTipoEntregaReporte(pedido) {
     return 'Caja';
   }
 
-  if (pedido.tipo === 'mesa') {
-    return 'En Mesa';
+  if (pedido.tipo === 'mesa' || pedido.tipo === 'mesa_folio_cobrado' || pedido.es_folio_mesa_cobrado) {
+    return 'Mesas';
   }
 
   if (pedido.tipo === 'mostrador') {

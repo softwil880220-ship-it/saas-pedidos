@@ -4596,11 +4596,10 @@ function Dashboard() {
               Arqueo de caja
             </h2>
             <p className="arqueo-modal-descripcion">
-              Ventas totales de la jornada (neto, sin propina):{' '}
-              {formatearMoneda(totalVentasHoyTotal)}
+              Ventas netas de la jornada: {formatearMoneda(totalVentasHoyTotal)}
             </p>
             <p className="arqueo-modal-descripcion">
-              Total cobrado (venta neta + propinas):{' '}
+              Total cobrado:{' '}
               {formatearMoneda(totalCobradoInformativoDelDia)}
             </p>
             <p className="arqueo-modal-descripcion">
