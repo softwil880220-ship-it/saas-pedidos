@@ -8,13 +8,19 @@ import {
 import {
   formatearPrecioLineaRecibo,
   obtenerDesgloseLineasPedido,
+  OPCIONES_DESGLOSE_RECIBO_MOSTRADOR,
 } from './pedidoDesglose';
 
 export default function MostradorEntregadoRecibo({ pedido, productos, variantesCtx }) {
   const pedidoEnriquecido = productos?.length
     ? enriquecerLineasDetalleCocina(pedido, productos)
     : pedido;
-  const desglose = obtenerDesgloseLineasPedido(pedido, productos, variantesCtx);
+  const desglose = obtenerDesgloseLineasPedido(
+    pedido,
+    productos,
+    variantesCtx,
+    OPCIONES_DESGLOSE_RECIBO_MOSTRADOR
+  );
   const horaEntrega = pedido.mostrador_entregado_at || pedido.created_at;
 
   return (

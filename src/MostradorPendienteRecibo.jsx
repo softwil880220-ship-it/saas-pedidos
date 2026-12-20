@@ -9,6 +9,7 @@ import {
 import {
   formatearPrecioLineaRecibo,
   obtenerDesgloseLineasPedido,
+  OPCIONES_DESGLOSE_RECIBO_MOSTRADOR,
 } from './pedidoDesglose';
 
 export default function MostradorPendienteRecibo({
@@ -28,7 +29,12 @@ export default function MostradorPendienteRecibo({
     ? enriquecerLineasDetalleCocina(pedido, productos)
     : pedido;
   const statusVisual = resolverEstadoMostradorPendiente(pedidoEnriquecido);
-  const desglose = obtenerDesgloseLineasPedido(pedido, productos, variantesCtx);
+  const desglose = obtenerDesgloseLineasPedido(
+    pedido,
+    productos,
+    variantesCtx,
+    OPCIONES_DESGLOSE_RECIBO_MOSTRADOR
+  );
 
   return (
     <article className="mostrador-recibo">
@@ -49,6 +55,10 @@ export default function MostradorPendienteRecibo({
           {estado || etiquetaStatusMostrador(statusVisual)}
         </span>
       </div>
+
+      {pedido.referencia ? (
+        <p className="mostrador-recibo-referencia">{pedido.referencia}</p>
+      ) : null}
 
       <div className="mostrador-recibo-lineas" role="list">
         {desglose.lineas.map((linea, index) => (

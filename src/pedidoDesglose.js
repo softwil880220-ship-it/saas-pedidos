@@ -14,6 +14,7 @@ import {
   combinarVariantesLinea,
   crearVariantesLineaVacias,
   formatoResumenCategoria,
+  formatearDetalleVariantesLineaSoloValor,
   parsearDetalleVariantes,
 } from './variantesDinamicas';
 import { normalizarCamposPromocionPedido } from './promocionesPedido';
@@ -188,6 +189,82 @@ function etiquetaCantidadReciboPeso(gramos) {
   return valor > 0 ? `${valor}g` : '—';
 }
 
+/** Opt-in para recibos de Mostrador: variantes $0 en el nombre de la línea base (como Cocina). */
+export const OPCIONES_DESGLOSE_RECIBO_MOSTRADOR = {
+  incluirVariantesSinCostoEnNombre: true,
+};
+
+function variantesSinCostoDesdeLinea(lineaForm, variantesCtx) {
+  const filtrado = crearVariantesLineaVacias(variantesCtx.categorias);
+
+  categoriasVariantesActivas(variantesCtx.categorias).forEach((categoria) => {
+    const categoriaId = String(categoria.id);
+
+    (lineaForm.variantes[categoriaId] || []).forEach((id) => {
+      const item = buscarItemVariante(variantesCtx.catalogos, categoriaId, id);
+      const precioUnitario = Number(item?.precio);
+
+      if (item && Number.isFinite(precioUnitario) && precioUnitario > 0) {
+        return;
+      }
+
+      if (!filtrado[categoriaId]) {
+        filtrado[categoriaId] = [];
+      }
+      filtrado[categoriaId].push(String(id));
+    });
+  });
+
+  return filtrado;
+}
+
+function nombreConVariantesSinCosto(nombreBase, lineaCruda, normalizada, variantesCtx) {
+  if (!variantesCtx?.categorias?.length) {
+    return nombreBase;
+  }
+
+  const lineaForm = {
+    productoId: normalizada.productoId,
+    cantidad: String(normalizada.cantidad),
+    variantes: variantesDesdeLineaCruda(lineaCruda, normalizada, variantesCtx),
+  };
+
+  const variantesSinCosto = variantesSinCostoDesdeLinea(lineaForm, variantesCtx);
+  const tieneSinCosto = Object.values(variantesSinCosto).some(
+    (ids) => Array.isArray(ids) && ids.length > 0
+  );
+
+  if (!tieneSinCosto) {
+    return nombreBase;
+  }
+
+  const detalles = formatearDetalleVariantesLineaSoloValor(
+    { ...lineaForm, variantes: variantesSinCosto },
+    variantesCtx
+  );
+
+  if (!detalles.length) {
+    return nombreBase;
+  }
+
+  return `${nombreBase} (${detalles.join('; ')})`;
+}
+
+function aplicarVariantesSinCostoEnFilasBase(filas, lineaCruda, normalizada, variantesCtx) {
+  if (!filas.length) {
+    return filas;
+  }
+
+  const nombre = nombreConVariantesSinCosto(
+    filas[0].nombre,
+    lineaCruda,
+    normalizada,
+    variantesCtx
+  );
+
+  return [{ ...filas[0], nombre }, ...filas.slice(1)];
+}
+
 function crearFilasBaseRecibo(normalizada) {
   if (esProductoPorPeso(normalizada)) {
     return [
@@ -208,7 +285,7 @@ function crearFilasBaseRecibo(normalizada) {
   ];
 }
 
-function expandirLineaDetalleRecibo(lineaCruda, variantesCtx) {
+function expandirLineaDetalleRecibo(lineaCruda, variantesCtx, opciones = {}) {
   if (lineaCruda?.es_flete === true) {
     const monto = redondearMoneda(Number(lineaCruda.subtotal ?? lineaCruda.precioUnitario) || 0);
     return [
@@ -222,7 +299,12 @@ function expandirLineaDetalleRecibo(lineaCruda, variantesCtx) {
 
   const normalizada = normalizarLineaDetalleRecibo(lineaCruda);
   const esPorPeso = esProductoPorPeso(normalizada);
-  const filas = crearFilasBaseRecibo(normalizada);
+  let filas = crearFilasBaseRecibo(normalizada);
+  const incluirVariantesSinCosto = opciones.incluirVariantesSinCostoEnNombre === true;
+
+  if (incluirVariantesSinCosto) {
+    filas = aplicarVariantesSinCostoEnFilasBase(filas, lineaCruda, normalizada, variantesCtx);
+  }
 
   if (!normalizada.tieneVariantes || normalizada.subtotalExtras <= 0) {
     return filas;
@@ -332,12 +414,17 @@ function totalDesgloseConPromocion(pedido, totalLineas) {
   return totalLineas;
 }
 
-export function obtenerDesgloseLineasPedido(pedido, productos, variantesCtx) {
+export function obtenerDesgloseLineasPedido(
+  pedido,
+  productos,
+  variantesCtx,
+  opcionesDesglose = {}
+) {
   const pedidoNormalizado = normalizarCamposPromocionPedido(pedido);
 
   if (pedidoNormalizado?.lineas_detalle?.length) {
     const lineas = pedidoNormalizado.lineas_detalle.flatMap((linea) =>
-      expandirLineaDetalleRecibo(linea, variantesCtx)
+      expandirLineaDetalleRecibo(linea, variantesCtx, opcionesDesglose)
     );
 
     const totalLineas = redondearMoneda(
@@ -392,7 +479,8 @@ export function obtenerDesgloseLineasPedido(pedido, productos, variantesCtx) {
           extras: 0,
           subtotal: productoCoincidente.precio,
         },
-        variantesCtx
+        variantesCtx,
+        opcionesDesglose
       );
     });
 

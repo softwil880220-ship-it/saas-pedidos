@@ -1,4 +1,8 @@
-import { contarArticulosLineasDetalle, obtenerDesgloseLineasPedido } from './pedidoDesglose';
+import {
+  contarArticulosLineasDetalle,
+  obtenerDesgloseLineasPedido,
+  OPCIONES_DESGLOSE_RECIBO_MOSTRADOR,
+} from './pedidoDesglose';
 
 const productos = [
   {
@@ -56,6 +60,106 @@ describe('obtenerDesgloseLineasPedido', () => {
       precioLinea: 5,
     });
     expect(total).toBe(30);
+  });
+
+  test('opt-in mostrador: variante $0 en nombre sin fila extra', () => {
+    const ctxCondimento = {
+      categorias: [{ id: '20', nombre: 'Condimento', activo: true }],
+      catalogos: {
+        '20': [{ id: '200', nombre: 'Sin cebolla', precio: 0, activo: true }],
+      },
+      productoItems: {},
+    };
+    const pedido = {
+      total: 99,
+      lineas_detalle: [
+        {
+          productoId: '2',
+          nombre: 'Torta de asado',
+          cantidad: 1,
+          unidad_venta: 'pieza',
+          precioBase: 99,
+          extras: 0,
+          subtotal: 99,
+          descripcion: 'Torta de asado',
+          variantes: { '20': ['200'] },
+        },
+      ],
+    };
+    const productosTorta = [{ id: '2', nombre: 'Torta de asado', precio: 99, unidad_venta: 'pieza' }];
+
+    const { lineas, total } = obtenerDesgloseLineasPedido(
+      pedido,
+      productosTorta,
+      ctxCondimento,
+      OPCIONES_DESGLOSE_RECIBO_MOSTRADOR
+    );
+
+    expect(lineas).toHaveLength(1);
+    expect(lineas[0].nombre).toBe('Torta de asado (Sin cebolla)');
+    expect(total).toBe(99);
+  });
+
+  test('opt-in mostrador: extra de pago sigue en fila aparte sin duplicar en nombre', () => {
+    const pedido = {
+      total: 25,
+      lineas_detalle: [
+        {
+          productoId: '2',
+          nombre: 'Elote',
+          cantidad: 1,
+          unidad_venta: 'pieza',
+          precioBase: 20,
+          extras: 5,
+          precioUnitario: 25,
+          subtotal: 25,
+          descripcion: 'Elote (+Parmesano)',
+          variantes: { '10': ['100'] },
+        },
+      ],
+    };
+
+    const { lineas } = obtenerDesgloseLineasPedido(
+      pedido,
+      productos,
+      variantesCtx,
+      OPCIONES_DESGLOSE_RECIBO_MOSTRADOR
+    );
+
+    expect(lineas).toHaveLength(2);
+    expect(lineas[0].nombre).toBe('Elote');
+    expect(lineas[1].nombre).toBe('Ingrediente extra (queso: Parmesano)');
+  });
+
+  test('sin opt-in mostrador, variante $0 no aparece en el nombre', () => {
+    const ctxCondimento = {
+      categorias: [{ id: '20', nombre: 'Condimento', activo: true }],
+      catalogos: {
+        '20': [{ id: '200', nombre: 'Sin cebolla', precio: 0, activo: true }],
+      },
+      productoItems: {},
+    };
+    const pedido = {
+      total: 99,
+      lineas_detalle: [
+        {
+          productoId: '2',
+          nombre: 'Torta de asado',
+          cantidad: 1,
+          extras: 0,
+          subtotal: 99,
+          variantes: { '20': ['200'] },
+        },
+      ],
+    };
+
+    const { lineas } = obtenerDesgloseLineasPedido(
+      pedido,
+      [{ id: '2', nombre: 'Torta de asado', precio: 99 }],
+      ctxCondimento
+    );
+
+    expect(lineas[0].nombre).toBe('Torta de asado');
   });
 
   test('peso sin variantes conserva una sola línea con subtotal base', () => {
