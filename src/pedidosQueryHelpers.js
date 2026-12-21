@@ -367,6 +367,32 @@ export function aplicarFiltrosQueryCocina(query, { jornadaId = null } = {}) {
     .eq('jornada_id', jornadaId);
 }
 
+/** Equivale a esPedidoWhatsapp en servidor: tipo vacío/null o whatsapp. */
+export const FILTRO_REPARTIDOR_TIPOS_OR = 'tipo.eq.whatsapp,tipo.is.null';
+
+export function filtroRepartidorStatusOr(jornadaId) {
+  return `status.eq.enviado,and(status.eq.entregado,jornada_id.eq.${jornadaId})`;
+}
+
+/**
+ * Superconjunto de filtrarPedidosRepartidorRealtime acotado en servidor.
+ * Por entregar: status=enviado de cualquier jornada.
+ * Entregados: solo status=entregado de la jornada abierta (si existe).
+ */
+export function aplicarFiltrosQueryRepartidor(query, { jornadaId = null } = {}) {
+  const queryBase = query
+    .is('deleted_at', null)
+    .eq('tipo_entrega', 'domicilio')
+    .eq('repartidor_externo', false)
+    .or(FILTRO_REPARTIDOR_TIPOS_OR);
+
+  if (!jornadaId) {
+    return queryBase.eq('status', 'enviado');
+  }
+
+  return queryBase.or(filtroRepartidorStatusOr(jornadaId));
+}
+
 function normalizarEventTypeCocina(payload) {
   return String(payload.eventType ?? payload.type ?? '').toUpperCase();
 }

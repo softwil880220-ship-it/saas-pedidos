@@ -8,6 +8,7 @@ import { cargarJornadaAbierta } from './jornadaHelpers';
 import { cargarTabRepartidor, persistirTabRepartidor } from './pedidoCarritoStorage';
 import { formatearMoneda, siguienteStatus } from './pedidosShared';
 import { formatearEncabezadoGrupoJornada } from './reportesHelpers';
+import { aplicarFiltrosQueryRepartidor } from './pedidosQueryHelpers';
 import {
   TABS_REPARTIDOR,
   concentradoCobrosPorFormaPago,
@@ -48,10 +49,19 @@ export default function VistaRepartidor() {
     [usuario?.id, rol]
   );
 
+  const jornadaConsultaListo = !cargandoJornada;
+  const jornadaId = jornadaAbierta?.id ?? null;
+
+  const aplicarFiltrosQueryPedidosRepartidor = useCallback(
+    (query) => aplicarFiltrosQueryRepartidor(query, { jornadaId }),
+    [jornadaId]
+  );
+
   const { pedidos, setPedidos, cargando } = usePedidosRealtime({
     channelName: 'repartidor-pedidos',
-    negocioId,
+    negocioId: jornadaConsultaListo ? negocioId : null,
     filtrar: filtrarPedidosRepartidorRealtime,
+    aplicarFiltrosQuery: aplicarFiltrosQueryPedidosRepartidor,
   });
 
   const { productos } = useProductosRealtime({ negocioId });
@@ -69,9 +79,12 @@ export default function VistaRepartidor() {
     }
 
     setCargandoJornada(true);
-    const { data } = await cargarJornadaAbierta(supabase, negocioId);
-    setJornadaAbierta(data);
-    setCargandoJornada(false);
+    try {
+      const { data } = await cargarJornadaAbierta(supabase, negocioId);
+      setJornadaAbierta(data);
+    } finally {
+      setCargandoJornada(false);
+    }
   }, [negocioId]);
 
   useEffect(() => {

@@ -6,7 +6,17 @@ import {
   construirProductoItemsMap,
 } from './variantesDinamicas';
 
-export default function useVariantesCtx(negocioId, productos = []) {
+const PRODUCTOS_VACIOS = [];
+
+function conservarListaSiVacia(prev) {
+  return prev.length === 0 ? prev : [];
+}
+
+function conservarObjetoSiVacio(prev) {
+  return Object.keys(prev).length === 0 ? prev : {};
+}
+
+export default function useVariantesCtx(negocioId, productos = PRODUCTOS_VACIOS) {
   const [categoriasVariantes, setCategoriasVariantes] = useState([]);
   const [catalogosVariantes, setCatalogosVariantes] = useState({});
   const [productoItemsVariantes, setProductoItemsVariantes] = useState({});
@@ -23,7 +33,7 @@ export default function useVariantesCtx(negocioId, productos = []) {
   const cargarProductoItemsVariantes = useCallback(
     async (catalogos, productoIds) => {
       if (!negocioId || !productoIds?.length) {
-        setProductoItemsVariantes({});
+        setProductoItemsVariantes(conservarObjetoSiVacio);
         return;
       }
 
@@ -33,7 +43,7 @@ export default function useVariantesCtx(negocioId, productos = []) {
         .in('producto_id', productoIds);
 
       if (error) {
-        setProductoItemsVariantes({});
+        setProductoItemsVariantes(conservarObjetoSiVacio);
         return;
       }
 
@@ -50,9 +60,9 @@ export default function useVariantesCtx(negocioId, productos = []) {
 
   const cargarCatalogosVariantes = useCallback(async () => {
     if (!negocioId) {
-      setCategoriasVariantes([]);
-      setCatalogosVariantes({});
-      setProductoItemsVariantes({});
+      setCategoriasVariantes(conservarListaSiVacia);
+      setCatalogosVariantes(conservarObjetoSiVacio);
+      setProductoItemsVariantes(conservarObjetoSiVacio);
       return;
     }
 
@@ -93,7 +103,7 @@ export default function useVariantesCtx(negocioId, productos = []) {
   useEffect(() => {
     if (!negocioId || productos.length === 0) {
       if (!negocioId) {
-        setProductoItemsVariantes({});
+        setProductoItemsVariantes(conservarObjetoSiVacio);
       }
       return;
     }

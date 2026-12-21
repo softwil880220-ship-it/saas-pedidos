@@ -1,7 +1,10 @@
 import {
+  FILTRO_REPARTIDOR_TIPOS_OR,
   aplicarFiltrosQueryDashboardOperativo,
   aplicarFiltrosQueryListaCaja,
   aplicarFiltrosQueryMesaFolio,
+  aplicarFiltrosQueryRepartidor,
+  filtroRepartidorStatusOr,
   canalModuloHabilitado,
   filtrarPedidosListaCaja,
   modoDashboardDesdeTipoPedido,
@@ -555,5 +558,43 @@ describe('pedidoCoincideFiltroDashboard', () => {
         }
       )
     ).toBe(false);
+  });
+});
+
+describe('aplicarFiltrosQueryRepartidor', () => {
+  const jornadaId = 'jornada-repartidor-1';
+
+  test('sin jornada abierta trae solo enviado, sin limit(0)', () => {
+    const query = crearQueryMockPedidos();
+    aplicarFiltrosQueryRepartidor(query, { jornadaId: null });
+
+    expect(query.llamadas).toEqual([
+      ['is', 'deleted_at', null],
+      ['eq', 'tipo_entrega', 'domicilio'],
+      ['eq', 'repartidor_externo', false],
+      ['or', FILTRO_REPARTIDOR_TIPOS_OR],
+      ['eq', 'status', 'enviado'],
+    ]);
+    expect(query.llamadas.some(([op]) => op === 'limit')).toBe(false);
+  });
+
+  test('con jornada abierta combina enviado de cualquier jornada y entregado de esa jornada', () => {
+    const query = crearQueryMockPedidos();
+    aplicarFiltrosQueryRepartidor(query, { jornadaId });
+
+    expect(query.llamadas).toEqual([
+      ['is', 'deleted_at', null],
+      ['eq', 'tipo_entrega', 'domicilio'],
+      ['eq', 'repartidor_externo', false],
+      ['or', FILTRO_REPARTIDOR_TIPOS_OR],
+      ['or', filtroRepartidorStatusOr(jornadaId)],
+    ]);
+  });
+
+  test('el or de status no incluye entregados de otra jornada', () => {
+    expect(filtroRepartidorStatusOr(jornadaId)).toBe(
+      `status.eq.enviado,and(status.eq.entregado,jornada_id.eq.${jornadaId})`
+    );
+    expect(FILTRO_REPARTIDOR_TIPOS_OR).toBe('tipo.eq.whatsapp,tipo.is.null');
   });
 });
